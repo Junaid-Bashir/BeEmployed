@@ -25,7 +25,7 @@ export function AutomaticRankingPreferencesCard({
             3
           </span>
           <div className="flex min-w-0 flex-col gap-1">
-            <CardTitle>What should Job Ops prioritise?</CardTitle>
+            <CardTitle>What should BeEmployed prioritise?</CardTitle>
             <CardDescription>
               These instructions affect ranking, not discovery. Write them in
               plain English.
@@ -40,7 +40,7 @@ export function AutomaticRankingPreferencesCard({
           aria-label="Ranking preferences"
           value={scoringInstructions}
           onChange={(event) => onScoringInstructionsChange(event.target.value)}
-          placeholder="For example: Prioritise backend API work, visa sponsorship and roles above £40k."
+          placeholder="For example: Prioritise student roles near Leuven, weekend shifts and English-speaking teams."
           className="min-h-28 resize-y"
           maxLength={4000}
         />

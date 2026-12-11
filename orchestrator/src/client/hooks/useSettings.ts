@@ -26,7 +26,8 @@ export function useSettings() {
     settings,
     error: error ?? null,
     isLoading: isLoading || (!!isFetching && !settings && !error),
-    showSponsorInfo: settings?.showSponsorInfo?.value ?? true,
+    // The available sponsor registry covers the UK, not Belgium.
+    showSponsorInfo: false,
     renderMarkdownInJobDescriptions:
       settings?.renderMarkdownInJobDescriptions?.value ?? true,
     autoTailorOnManualImport: settings?.autoTailorOnManualImport?.value ?? true,

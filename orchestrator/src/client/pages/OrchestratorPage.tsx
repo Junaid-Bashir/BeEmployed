@@ -7,6 +7,7 @@ import { trackProductEvent } from "@/lib/analytics";
 import { OrchestratorHeader } from "./orchestrator/OrchestratorHeader";
 import { OrchestratorJobWorkspaceContainer } from "./orchestrator/OrchestratorJobWorkspaceContainer";
 import { OrchestratorSearchComposer } from "./orchestrator/OrchestratorSearchComposer";
+import { SearchRunTabs } from "./orchestrator/SearchRunTabs";
 import { useOrchestratorData } from "./orchestrator/useOrchestratorData";
 import { useOrchestratorFilters } from "./orchestrator/useOrchestratorFilters";
 import {
@@ -17,6 +18,7 @@ import { useOrchestratorUiState } from "./orchestrator/useOrchestratorUiState";
 import { usePipelineControls } from "./orchestrator/usePipelineControls";
 import { usePipelineSearchPresets } from "./orchestrator/usePipelineSearchPresets";
 import { usePipelineSources } from "./orchestrator/usePipelineSources";
+import { useSearchRunResults } from "./orchestrator/useSearchRunResults";
 import { useWatchlistPipelineSources } from "./orchestrator/useWatchlistPipelineSources";
 import { getEnabledSources } from "./orchestrator/utils";
 
@@ -33,7 +35,6 @@ export const OrchestratorPage: React.FC = () => {
     selectedJobListItem,
     selectedJobLoadState,
     retrySelectedJob,
-    stats,
     isLoading,
     isPipelineRunning,
     setIsPipelineRunning,
@@ -42,6 +43,8 @@ export const OrchestratorPage: React.FC = () => {
     loadJobs,
     applySelectedJobUpdate,
   } = useOrchestratorData(navigation.selectedJobId);
+  const runResults = useSearchRunResults(jobs, isPipelineRunning);
+  const selectedInRun = runResults.containsJob(navigation.selectedJobId);
 
   const handleJobUpdated = useCallback(
     async (job?: Job) => {
@@ -86,6 +89,7 @@ export const OrchestratorPage: React.FC = () => {
     watchlistSelectedSourceIds: selectedWatchlistSourceIds,
     loadJobs,
     navigateWithContext: navigation.navigateWithContext,
+    onSearchStarted: () => runResults.selectRun("latest"),
   });
 
   const isFirstRunWorkspace =
@@ -166,22 +170,25 @@ export const OrchestratorPage: React.FC = () => {
             {...searchPresetProps}
           />
         ) : (
-          <OrchestratorJobWorkspaceContainer
-            jobs={jobs}
-            selectedJob={selectedJob}
-            selectedJobListItem={selectedJobListItem}
-            selectedJobLoadState={selectedJobLoadState}
-            retrySelectedJob={retrySelectedJob}
-            stats={stats}
-            isLoading={isLoading}
-            isPipelineRunning={isPipelineRunning}
-            loadJobs={handleJobUpdated}
-            setIsRefreshPaused={setIsRefreshPaused}
-            filters={filters}
-            navigation={navigation}
-            ui={ui}
-            onFindJobs={openSearch}
-          />
+          <SearchRunTabs results={runResults} total={jobs.length}>
+            <OrchestratorJobWorkspaceContainer
+              key={runResults.selectedRunId ?? "all"}
+              jobs={runResults.jobs}
+              selectedJob={selectedInRun ? selectedJob : null}
+              selectedJobListItem={selectedInRun ? selectedJobListItem : null}
+              selectedJobLoadState={selectedJobLoadState}
+              retrySelectedJob={retrySelectedJob}
+              stats={runResults.stats}
+              isLoading={isLoading || runResults.loading}
+              isPipelineRunning={isPipelineRunning}
+              loadJobs={handleJobUpdated}
+              setIsRefreshPaused={setIsRefreshPaused}
+              filters={filters}
+              navigation={navigation}
+              ui={ui}
+              onFindJobs={openSearch}
+            />
+          </SearchRunTabs>
         )}
       </main>
 

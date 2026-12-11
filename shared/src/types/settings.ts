@@ -269,6 +269,7 @@ export interface AppSettings {
   naukriMaxJobsPerTerm: Resolved<number>;
   jobindexMaxJobsPerTerm: Resolved<number>;
   searchTerms: Resolved<string[]>;
+  studentJobsOnly: Resolved<boolean>;
   workplaceTypes: Resolved<Array<"remote" | "hybrid" | "onsite">>;
   onboardingProfileCompleted: Resolved<boolean>;
   onboardingLlmCompleted: Resolved<boolean>;

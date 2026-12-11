@@ -27,6 +27,7 @@ interface LocationRadiusPickerProps {
 }
 
 function getCountryCenter(country: string): MapPoint {
+  if (country === "belgium") return { latitude: 50.85, longitude: 4.35 };
   if (country === "united kingdom") return { latitude: 54.5, longitude: -3 };
   if (country === "united states") return { latitude: 39, longitude: -98 };
   return { latitude: 20, longitude: 0 };

@@ -82,7 +82,7 @@ export const OrchestratorHeader: React.FC<OrchestratorHeaderProps> = ({
       icon={() => (
         <img src="/favicon.png" alt="" className="size-8 rounded-lg" />
       )}
-      title="Job Ops"
+      title="BeEmployed"
       subtitle="Orchestrator"
       navOpen={navOpen}
       onNavOpenChange={onNavOpenChange}

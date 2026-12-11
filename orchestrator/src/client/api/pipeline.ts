@@ -7,6 +7,7 @@ import type {
   PipelineProgressState,
   PipelineRun,
   PipelineRunInsights,
+  PipelineRunJobsResponse,
   PipelineSearchPlanRequest,
   PipelineSearchPlanResponse,
   PipelineSearchPreset,
@@ -47,6 +48,28 @@ export async function previewLocationArea(
 
 export async function getPipelineRuns(): Promise<PipelineRun[]> {
   return fetchApi<PipelineRun[]>("/pipeline/runs");
+}
+
+export async function getPipelineResultRuns(): Promise<PipelineRun[]> {
+  return fetchApi<PipelineRun[]>("/pipeline/result-runs");
+}
+
+export async function renamePipelineRun(
+  id: string,
+  name: string | null,
+): Promise<PipelineRun> {
+  return fetchApi<PipelineRun>(`/pipeline/runs/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function getPipelineRunJobs(
+  id: string,
+): Promise<PipelineRunJobsResponse> {
+  return fetchApi<PipelineRunJobsResponse>(
+    `/pipeline/runs/${encodeURIComponent(id)}/jobs`,
+  );
 }
 
 export async function prepareChallengeViewer(): Promise<{

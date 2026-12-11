@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BELGIAN_SOURCE_IDS, BELGIAN_SOURCES } from "../belgian-sources";
 
 export const EXTRACTOR_SOURCE_IDS = [
   "gradcracker",
@@ -18,6 +19,7 @@ export const EXTRACTOR_SOURCE_IDS = [
   "wazzuf",
   "freehire",
   "eurojobs",
+  ...BELGIAN_SOURCE_IDS,
   "manual",
 ] as const;
 
@@ -89,6 +91,16 @@ export const EXTRACTOR_SOURCE_METADATA: Record<
   wazzuf: { label: "WUZZUF", order: 110, category: "pipeline" },
   freehire: { label: "FreeHire", order: 115, category: "pipeline" },
   eurojobs: { label: "EuroJobs", order: 117, category: "pipeline" },
+  ...(Object.fromEntries(
+    BELGIAN_SOURCE_IDS.map((source, index) => [
+      source,
+      {
+        label: BELGIAN_SOURCES[source].label,
+        order: 118 + index / 100,
+        category: "pipeline" as const,
+      },
+    ]),
+  ) as Record<(typeof BELGIAN_SOURCE_IDS)[number], ExtractorSourceMetadata>),
   manual: { label: "Manual", order: 120, category: "manual" },
 };
 

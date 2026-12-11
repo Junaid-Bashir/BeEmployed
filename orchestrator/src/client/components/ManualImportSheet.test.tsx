@@ -173,7 +173,7 @@ describe("ManualImportSheet", () => {
     ) as HTMLTextAreaElement;
     expect(jdTextarea.value).toBe(rawDescription.trim());
 
-    fireEvent.change(screen.getByPlaceholderText("e.g. GBP 45k-55k"), {
+    fireEvent.change(screen.getByLabelText("Salary"), {
       target: { value: "  120k  " },
     });
 

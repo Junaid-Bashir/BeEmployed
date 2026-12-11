@@ -206,7 +206,7 @@ export default function WatchlistJobRow({
                 <Tip
                   asChild
                   clickBehavior="none"
-                  content="View in JobOps workspace"
+                  content="View in BeEmployed workspace"
                 >
                   <Button
                     type="button"
@@ -283,7 +283,7 @@ export default function WatchlistJobRow({
                 <Tip
                   asChild
                   clickBehavior="none"
-                  content="Move to JobOps workspace"
+                  content="Move to BeEmployed workspace"
                 >
                   <Button
                     type="button"

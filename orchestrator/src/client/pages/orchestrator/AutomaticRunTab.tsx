@@ -1,4 +1,5 @@
 import * as api from "@client/api";
+import { BELGIAN_STUDENT_SOURCE_DEFAULTS } from "@shared/belgian-sources";
 import {
   createLocationIntent,
   planLocationSources,
@@ -35,6 +36,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { bucketQueryLength, trackProductEvent } from "@/lib/analytics";
 import { getDetectedCountryKey } from "@/lib/user-location";
@@ -100,7 +103,7 @@ const DEFAULT_VALUES: AutomaticRunValues = {
   searchTerms: ["web developer"],
   scoringInstructions: "",
   runBudget: MIN_PIPELINE_RUN_BUDGET,
-  country: "",
+  country: "belgium",
   cityLocations: [],
   locationMode: "radius",
   proximity: null,
@@ -165,6 +168,45 @@ export const AutomaticRunTab: React.FC<AutomaticRunTabProps> = ({
   onApplySavedSearch,
 }) => {
   const [isSaving, setIsSaving] = useState(false);
+  const [studentJobsOnly, setStudentJobsOnly] = useState(
+    settings?.studentJobsOnly?.value ?? false,
+  );
+  const [isSavingStudentPreference, setIsSavingStudentPreference] =
+    useState(false);
+  useEffect(() => {
+    setStudentJobsOnly(settings?.studentJobsOnly?.value ?? false);
+  }, [settings?.studentJobsOnly?.value]);
+  const saveStudentPreference = async (
+    value: boolean,
+    belgianPreset = false,
+  ) => {
+    setIsSavingStudentPreference(true);
+    try {
+      await api.updateSettings({
+        studentJobsOnly: value,
+        ...(belgianPreset
+          ? {
+              jobspyCountryIndeed: "belgium",
+              searchTerms: ["student", "jobstudent", "job étudiant"],
+              searchCities: "",
+              workplaceTypes: ["remote", "hybrid", "onsite"] as WorkplaceType[],
+              locationSearchMode: "cities" as const,
+              locationLatitude: null,
+              locationLongitude: null,
+              locationSearchScope: "selected_only" as const,
+              locationMatchStrictness: "exact_only" as const,
+            }
+          : {}),
+      });
+      setStudentJobsOnly(value);
+      return true;
+    } catch (error) {
+      showErrorToast(error, "Could not save student-job preference");
+      return false;
+    } finally {
+      setIsSavingStudentPreference(false);
+    }
+  };
   const [nearbyPlaceCount, setNearbyPlaceCount] = useState<number | null>(null);
   const [isPlanningSearch, setIsPlanningSearch] = useState(false);
   const [searchPrompt, setSearchPrompt] = useState("");
@@ -280,15 +322,13 @@ export const AutomaticRunTab: React.FC<AutomaticRunTabProps> = ({
       settings?.jobspyCountryIndeed?.override ||
         settings?.searchCities?.override,
     );
-    const rememberedCountry = normalizeUiCountryKey(
-      settings?.jobspyCountryIndeed?.value ??
-        settings?.searchCities?.value ??
-        DEFAULT_VALUES.country,
-    );
     const detectedCountry = !hasExplicitLocationOverride
       ? getDetectedCountryKey()
       : null;
-    const countryValue = rememberedCountry || DEFAULT_VALUES.country;
+    const countryValue =
+      normalizeUiCountryKey(
+        settings?.jobspyCountryIndeed?.value ?? DEFAULT_VALUES.country,
+      ) || "belgium";
     const suggestion =
       !countryValue && detectedCountry ? detectedCountry : null;
     const rememberedLocations = parseCityLocationsSetting(
@@ -764,7 +804,7 @@ export const AutomaticRunTab: React.FC<AutomaticRunTabProps> = ({
   const countryOptions = useMemo(
     () =>
       SUPPORTED_COUNTRY_KEYS.filter(
-        (country) => !HIDDEN_COUNTRY_KEYS.has(country),
+        (country) => country === "belgium" && !HIDDEN_COUNTRY_KEYS.has(country),
       ).map((country) => ({
         value: country,
         label: formatCountryLabel(country),
@@ -803,6 +843,41 @@ export const AutomaticRunTab: React.FC<AutomaticRunTabProps> = ({
           )}
         >
           <TabsContent value="describe" className="mt-0 w-full py-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="mb-4"
+              disabled={isSavingStudentPreference || isPipelineRunning}
+              onClick={async () => {
+                setValue("country", "belgium", {
+                  shouldDirty: true,
+                });
+                setValue("cityLocations", [], { shouldDirty: true });
+                setValue("locationMode", "cities", { shouldDirty: true });
+                setValue("proximity", null, { shouldDirty: true });
+                setValue("workplaceTypes", ["remote", "hybrid", "onsite"], {
+                  shouldDirty: true,
+                });
+                setValue(
+                  "searchTerms",
+                  ["student", "jobstudent", "job étudiant"],
+                  { shouldDirty: true },
+                );
+                onSetPipelineSources(
+                  BELGIAN_STUDENT_SOURCE_DEFAULTS.filter((source) =>
+                    enabledSources.includes(source),
+                  ),
+                );
+                setValue("searchScope", "selected_only", { shouldDirty: true });
+                setValue("matchStrictness", "exact_only", {
+                  shouldDirty: true,
+                });
+                if (await saveStudentPreference(true, true))
+                  setAutomaticTab("details");
+              }}
+            >
+              Set up a Belgian student-job search
+            </Button>
             <AutomaticSearchPrompt
               searchPrompt={searchPrompt}
               isPlanningSearch={isPlanningSearch}
@@ -837,8 +912,8 @@ export const AutomaticRunTab: React.FC<AutomaticRunTabProps> = ({
                   Configure your search
                 </h1>
                 <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-                  Tell Job Ops what matters, review the plan, then search your
-                  selected sources.
+                  Tell BeEmployed what matters, review the plan, then search
+                  your selected sources.
                 </p>
               </div>
             </header>
@@ -871,6 +946,32 @@ export const AutomaticRunTab: React.FC<AutomaticRunTabProps> = ({
 
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <div className="flex min-w-0 flex-col gap-4">
+                <div className="rounded-xl border border-border/60 p-4">
+                  <Label
+                    htmlFor="run-student-jobs-only"
+                    className="flex cursor-pointer items-start gap-3"
+                  >
+                    <Checkbox
+                      id="run-student-jobs-only"
+                      checked={studentJobsOnly}
+                      disabled={isSavingStudentPreference || isPipelineRunning}
+                      onCheckedChange={(value) =>
+                        void saveStudentPreference(value === true)
+                      }
+                    />
+                    <span>
+                      <span className="block text-sm font-medium">
+                        Only student employment
+                      </span>
+                      <span className="block text-sm text-muted-foreground">
+                        Saved for future searches. Excludes internships,
+                        graduate jobs and roles serving students. Public portal
+                        coverage can be partial; review source warnings after
+                        the run.
+                      </span>
+                    </span>
+                  </Label>
+                </div>
                 <AutomaticSearchTermsCard
                   selectedPreset={selectedPreset}
                   searchTerms={searchTerms}

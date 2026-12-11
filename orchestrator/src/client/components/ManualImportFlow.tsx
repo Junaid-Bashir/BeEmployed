@@ -164,14 +164,14 @@ const OTHER_REVIEW_FIELDS: ReviewFieldConfig[] = [
     id: "draft-location",
     key: "location",
     label: "Location",
-    placeholder: "e.g. London, UK",
+    placeholder: "e.g. Leuven, Belgium",
     icon: MapPin,
   },
   {
     id: "draft-salary",
     key: "salary",
     label: "Salary",
-    placeholder: "e.g. GBP 45k-55k",
+    placeholder: "e.g. EUR 15/hour",
     icon: DollarSign,
   },
   {

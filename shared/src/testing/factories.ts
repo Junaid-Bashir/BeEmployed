@@ -212,6 +212,7 @@ export const createAppSettings = (
     default: false,
     override: null,
   },
+  studentJobsOnly: { value: false, default: false, override: null },
   blockedCompanyKeywords: {
     value: [],
     default: [],

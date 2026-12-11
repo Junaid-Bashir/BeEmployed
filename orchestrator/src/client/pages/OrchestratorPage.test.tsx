@@ -22,6 +22,10 @@ Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
 });
 
 vi.mock("../api", () => ({
+  getPipelineResultRuns: vi.fn().mockResolvedValue([]),
+  getPipelineRunJobs: vi
+    .fn()
+    .mockResolvedValue({ jobIds: [], attribution: "recorded" }),
   updateSettings: vi.fn().mockResolvedValue({}),
   runPipeline: vi.fn().mockResolvedValue({ message: "ok" }),
   planPipelineSearch: vi.fn().mockResolvedValue({}),
@@ -57,6 +61,31 @@ vi.mock("sonner", () => ({
     success: vi.fn(),
     error: vi.fn(),
   },
+}));
+
+// Membership and navigation races have dedicated hook tests. Keep these
+// workspace/keyboard tests focused on their all-results fixture.
+vi.mock("./orchestrator/useSearchRunResults", () => ({
+  useSearchRunResults: (jobs: Job[]) => ({
+    jobs,
+    runs: [],
+    selectedRunId: null,
+    selectRun: vi.fn(),
+    loading: false,
+    error: false,
+    attribution: null,
+    retry: vi.fn(),
+    containsJob: () => true,
+    stats: {
+      discovered: 1,
+      processing: 1,
+      ready: 1,
+      applied: 0,
+      in_progress: 0,
+      skipped: 0,
+      expired: 0,
+    },
+  }),
 }));
 
 let mockIsPipelineRunning = false;

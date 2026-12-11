@@ -1,5 +1,6 @@
 import { logger } from "@infra/logger";
 import { getExtractorRegistry } from "@server/extractors/registry";
+import { BELGIAN_SOURCE_IDS } from "@shared/belgian-sources";
 import type { ExtractorSourceId } from "@shared/extractors";
 import type {
   ExtractorHealthResponse,
@@ -33,6 +34,19 @@ const HEALTH_PROBE_CONFIG_BY_SOURCE: Record<
   ExtractorSourceId,
   HealthProbeConfig
 > = {
+  ...(Object.fromEntries(
+    BELGIAN_SOURCE_IDS.map((source) => [
+      source,
+      {
+        searchTerm: "student",
+        selectedCountry: "belgium",
+        settings: { jobspyResultsWanted: "1" },
+      },
+    ]),
+  ) as unknown as Record<
+    (typeof BELGIAN_SOURCE_IDS)[number],
+    HealthProbeConfig
+  >),
   gradcracker: {
     searchTerm: DEFAULT_HEALTH_SEARCH_TERM,
     selectedCountry: DEFAULT_HEALTH_SELECTED_COUNTRY,

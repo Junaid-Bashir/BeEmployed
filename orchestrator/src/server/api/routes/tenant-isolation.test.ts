@@ -40,6 +40,122 @@ function authHeaders(token: string) {
   };
 }
 
+async function assertSeparatedRunResults(
+  baseUrl: string,
+  ownerToken: string,
+  otherToken: string,
+  ownerJobId: string,
+  otherJobId: string,
+) {
+  const { db, schema } = await import("@server/db/index");
+  const { runWithRequestContext } = await import("@infra/request-context");
+  const repo = await import("@server/repositories/pipeline");
+  const jobsRepo = await import("@server/repositories/jobs");
+  const row = db
+    .select()
+    .from(schema.jobs)
+    .where(eq(schema.jobs.id, ownerJobId))
+    .get();
+  if (!row) throw new Error("Missing fixture job");
+  const run = await runWithRequestContext(
+    { tenantId: row.tenantId, userId: row.userId ?? undefined },
+    async () => {
+      expect(await jobsRepo.getJobIdsByUrls([row.jobUrl])).toEqual([
+        ownerJobId,
+      ]);
+      const created = await repo.createPipelineRun();
+      // Even an inconsistent saved list must never expose another user's job IDs.
+      await repo.updatePipelineRun(created.id, {
+        resultSummary: {
+          stage: "completed",
+          jobsScored: 0,
+          jobsSelected: 0,
+          sourceErrors: [],
+          resultJobIds: [ownerJobId, otherJobId],
+        },
+      });
+      return created;
+    },
+  );
+  const ownResponse = await fetch(
+    `${baseUrl}/api/pipeline/runs/${run.id}/jobs`,
+    { headers: authHeaders(ownerToken) },
+  );
+  expect(ownResponse.status).toBe(200);
+  const ownBody = await ownResponse.json();
+  expect(ownBody.data).toEqual({
+    jobIds: [ownerJobId],
+    attribution: "recorded",
+  });
+  expect(ownBody.meta.requestId).toBe(ownResponse.headers.get("x-request-id"));
+  const renamed = await fetch(`${baseUrl}/api/pipeline/runs/${run.id}`, {
+    method: "PATCH",
+    headers: { ...authHeaders(ownerToken), "x-request-id": "rename-run-test" },
+    body: JSON.stringify({ name: "  Python roles — Brussels  " }),
+  });
+  expect(renamed.status).toBe(200);
+  const renamedBody = await renamed.json();
+  expect(renamedBody.data.name).toBe("Python roles — Brussels");
+  expect(renamedBody.meta.requestId).toBe("rename-run-test");
+  const ownerRuns = await fetch(`${baseUrl}/api/pipeline/result-runs`, {
+    headers: authHeaders(ownerToken),
+  }).then((response) => response.json());
+  expect(
+    ownerRuns.data.find((item: { id: string }) => item.id === run.id).name,
+  ).toBe("Python roles — Brussels");
+  const deniedRename = await fetch(`${baseUrl}/api/pipeline/runs/${run.id}`, {
+    method: "PATCH",
+    headers: authHeaders(otherToken),
+    body: JSON.stringify({ name: "Other owner" }),
+  });
+  expect(deniedRename.status).toBe(404);
+  expect((await deniedRename.json()).error.code).toBe("NOT_FOUND");
+  const invalidRename = await fetch(`${baseUrl}/api/pipeline/runs/${run.id}`, {
+    method: "PATCH",
+    headers: authHeaders(ownerToken),
+    body: JSON.stringify({ name: "x".repeat(81) }),
+  });
+  expect(invalidRename.status).toBe(400);
+  const resetName = await fetch(`${baseUrl}/api/pipeline/runs/${run.id}`, {
+    method: "PATCH",
+    headers: authHeaders(ownerToken),
+    body: JSON.stringify({ name: " " }),
+  });
+  expect((await resetName.json()).data.name).toBeNull();
+  const denied = await fetch(`${baseUrl}/api/pipeline/runs/${run.id}/jobs`, {
+    headers: authHeaders(otherToken),
+  });
+  expect(denied.status).toBe(404);
+  expect((await denied.json()).error.code).toBe("NOT_FOUND");
+  const otherList = await fetch(`${baseUrl}/api/pipeline/result-runs`, {
+    headers: authHeaders(otherToken),
+  }).then((response) => response.json());
+  expect(
+    otherList.data.some((item: { id: string }) => item.id === run.id),
+  ).toBe(false);
+  // An older run is explicitly identified as an import-time approximation.
+  const legacy = await runWithRequestContext(
+    { tenantId: row.tenantId, userId: row.userId ?? undefined },
+    () => repo.createPipelineRun(),
+  );
+  await db
+    .update(schema.pipelineRuns)
+    .set({
+      startedAt: row.createdAt,
+      completedAt: row.createdAt,
+      status: "completed",
+    })
+    .where(eq(schema.pipelineRuns.id, legacy.id));
+  const legacyResults = await fetch(
+    `${baseUrl}/api/pipeline/runs/${legacy.id}/jobs`,
+    { headers: authHeaders(ownerToken) },
+  ).then((response) => response.json());
+  expect(legacyResults.data).toEqual({
+    jobIds: [ownerJobId],
+    attribution: "import-time",
+  });
+}
+
 async function importManualJob(baseUrl: string, token: string, title: string) {
   const res = await fetch(`${baseUrl}/api/manual-jobs/import`, {
     method: "POST",
@@ -97,8 +213,33 @@ describe.sequential("Tenant isolation", () => {
     expect(createAdamRes.status).toBe(201);
 
     const adamToken = await login(baseUrl, "adam", "adam-secret");
+    const preferenceUpdate = await fetch(`${baseUrl}/api/settings`, {
+      method: "PATCH",
+      headers: authHeaders(adminToken),
+      body: JSON.stringify({
+        studentJobsOnly: true,
+        jobspyCountryIndeed: "belgium",
+      }),
+    });
+    expect(preferenceUpdate.status).toBe(200);
+    const adminSettings = await fetch(`${baseUrl}/api/settings`, {
+      headers: authHeaders(adminToken),
+    }).then((res) => res.json());
+    const adamSettings = await fetch(`${baseUrl}/api/settings`, {
+      headers: authHeaders(adamToken),
+    }).then((res) => res.json());
+    expect(adminSettings.data.studentJobsOnly.value).toBe(true);
+    expect(adamSettings.data.studentJobsOnly.value).toBe(false);
+    expect(adamSettings.data.jobspyCountryIndeed.value).not.toBe("belgium");
     const adminJob = await importManualJob(baseUrl, adminToken, "Admin Role");
     const adamJob = await importManualJob(baseUrl, adamToken, "Adam Role");
+    await assertSeparatedRunResults(
+      baseUrl,
+      adminToken,
+      adamToken,
+      adminJob.id,
+      adamJob.id,
+    );
 
     const adminList = await fetch(`${baseUrl}/api/jobs`, {
       headers: { Authorization: `Bearer ${adminToken}` },
@@ -363,10 +504,30 @@ describe.sequential("Hosted current-user isolation", () => {
   it("isolates private data between two hosted users in the same tenant", async () => {
     const aliceToken = await signup(baseUrl, "alice", "alice-secret");
     const bobToken = await signup(baseUrl, "bob", "bob-secret");
+    expect(
+      (
+        await fetch(`${baseUrl}/api/settings`, {
+          method: "PATCH",
+          headers: authHeaders(aliceToken),
+          body: JSON.stringify({ studentJobsOnly: true }),
+        })
+      ).status,
+    ).toBe(200);
+    const bobSettings = await fetch(`${baseUrl}/api/settings`, {
+      headers: authHeaders(bobToken),
+    }).then((res) => res.json());
+    expect(bobSettings.data.studentJobsOnly.value).toBe(false);
 
     const aliceJob = await importManualJob(baseUrl, aliceToken, "Alice Role");
     const bobJob = await importManualJob(baseUrl, bobToken, "Bob Role");
     expect(aliceJob.id).not.toBe(bobJob.id);
+    await assertSeparatedRunResults(
+      baseUrl,
+      aliceToken,
+      bobToken,
+      aliceJob.id,
+      bobJob.id,
+    );
 
     const aliceList = await fetch(`${baseUrl}/api/jobs`, {
       headers: { Authorization: `Bearer ${aliceToken}` },

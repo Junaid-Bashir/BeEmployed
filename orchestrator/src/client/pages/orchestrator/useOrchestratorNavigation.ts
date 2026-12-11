@@ -38,8 +38,15 @@ export function useOrchestratorNavigation({
   }, [tab]);
 
   const navigateWithContext = useCallback(
-    (newTab: string, newJobId?: string | null, isReplace = false) => {
-      const search = searchParams.toString();
+    (
+      newTab: string,
+      newJobId?: string | null,
+      isReplace = false,
+      overrides?: { run: string },
+    ) => {
+      const nextParams = new URLSearchParams(searchParams);
+      if (overrides) nextParams.set("run", overrides.run);
+      const search = nextParams.toString();
       const suffix = search ? `?${search}` : "";
       const path = newJobId
         ? `/jobs/${newTab}/${newJobId}${suffix}`

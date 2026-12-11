@@ -114,6 +114,7 @@ export interface PipelineRunConfigSnapshot {
 
 export interface PipelineRun {
   id: string;
+  name?: string | null;
   startedAt: string;
   completedAt: string | null;
   status: "running" | "completed" | "failed" | "cancelled";
@@ -193,10 +194,16 @@ export interface PipelineRunEffectiveConfig {
 }
 
 export interface PipelineRunResultSummary {
+  resultJobIds?: string[];
   stage: PipelineRunExecutionStage;
   jobsScored: number | null;
   jobsSelected: number | null;
   sourceErrors: string[];
+}
+
+export interface PipelineRunJobsResponse {
+  jobIds: string[];
+  attribution: "recorded" | "import-time";
 }
 
 export interface PipelineRunSavedDetails {

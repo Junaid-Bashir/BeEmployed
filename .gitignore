@@ -1,6 +1,8 @@
 # Environment files
 .env
 *.env.local
+.env.*
+!.env.example
 
 # Dependencies
 node_modules/
@@ -26,6 +28,10 @@ Thumbs.db
 
 # local temp artifacts
 tmp/
+.playwright-mcp/
+*.log
+# Machine-specific reset utility; not part of the distributable app.
+Reset-JobOps.ps1
 
 # Virtual environment for Python
 .venv

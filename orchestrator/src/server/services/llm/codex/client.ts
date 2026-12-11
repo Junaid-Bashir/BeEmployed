@@ -328,7 +328,7 @@ class CodexAppServerSession {
         {
           clientInfo: {
             name: "job-ops",
-            title: "JobOps",
+            title: "BeEmployed",
             version: resolveClientVersion(),
           },
           capabilities: {

@@ -201,6 +201,7 @@ export async function saveOnboardingProfile(input: {
   cities: string[];
   workplaceTypes: Array<"remote" | "hybrid" | "onsite">;
   requiresVisaSponsorship: boolean;
+  studentJobsOnly?: boolean;
 }): Promise<OnboardingStatusResponse> {
   return fetchApi<OnboardingStatusResponse>("/onboarding/actions/profile", {
     method: "POST",

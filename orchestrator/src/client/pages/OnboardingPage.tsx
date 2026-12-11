@@ -50,7 +50,7 @@ import { useOnboardingFlow } from "./onboarding/useOnboardingFlow";
 
 const STEP_ORDER: OnboardingRequirementId[] = ["profile", "model", "resume"];
 const COUNTRY_OPTIONS = SUPPORTED_COUNTRY_KEYS.filter(
-  (country) => country !== "usa/ca",
+  (country) => country === "belgium",
 ).map((country) => ({
   value: country,
   label: formatCountryLabel(country),
@@ -140,7 +140,7 @@ export const OnboardingPage: React.FC = () => {
   }
   if (bootstrapState === "error") {
     return (
-      <LoadingState message="Job Ops could not check the workspace setup. Refresh the page to try again." />
+      <LoadingState message="BeEmployed could not check the workspace setup. Refresh the page to try again." />
     );
   }
   if (bootstrapState === "account") {
@@ -159,7 +159,11 @@ export const OnboardingPage: React.FC = () => {
 function LoadingState({ message }: { message: string }) {
   return (
     <>
-      <PageHeader icon={Sparkles} title="Set up Job Ops" subtitle={message} />
+      <PageHeader
+        icon={Sparkles}
+        title="Set up BeEmployed"
+        subtitle={message}
+      />
       <PageMain>
         <Card className="border-border/60 shadow-none">
           <CardContent className="flex min-h-72 items-center justify-center text-sm text-muted-foreground">
@@ -212,7 +216,7 @@ function AccountSetup({ onComplete }: { onComplete: () => void }) {
       <PageHeader
         icon={UserPlus}
         title="Create your workspace account"
-        subtitle="This private account owns your Job Ops workspace."
+        subtitle="This private account owns your BeEmployed workspace."
       />
       <PageMain>
         <Card className="mx-auto max-w-2xl border-border/60 shadow-none">
@@ -313,7 +317,8 @@ function LaunchSetup({
     useState<OnboardingRequirementId | null>(null);
   const [profileBusy, setProfileBusy] = useState(false);
   const [confirmBusy, setConfirmBusy] = useState(false);
-  const [country, setCountry] = useState("");
+  const [country, setCountry] = useState("belgium");
+  const [studentJobsOnly, setStudentJobsOnly] = useState(false);
   const [cities, setCities] = useState("");
   const [workplaceTypes, setWorkplaceTypes] = useState<
     Array<"remote" | "hybrid" | "onsite">
@@ -432,6 +437,7 @@ function LaunchSetup({
           cities: parsedCities,
           workplaceTypes,
           requiresVisaSponsorship,
+          studentJobsOnly,
         }),
       );
       trackProductEvent("onboarding_profile_save_completed", {
@@ -482,7 +488,7 @@ function LaunchSetup({
     <>
       <PageHeader
         icon={Sparkles}
-        title="Set up Job Ops"
+        title="Set up BeEmployed"
         subtitle="Three focused choices, then you’re in. Search terms wait until your first run."
       />
       <PageMain>
@@ -548,6 +554,8 @@ function LaunchSetup({
                   country={country}
                   cities={cities}
                   workplaceTypes={workplaceTypes}
+                  studentJobsOnly={studentJobsOnly}
+                  onStudentJobsOnlyChange={setStudentJobsOnly}
                   requiresVisaSponsorship={requiresVisaSponsorship}
                   busy={profileBusy}
                   onCountryChange={setCountry}
@@ -559,8 +567,8 @@ function LaunchSetup({
               ) : activeStep === "model" ? (
                 <StepShell
                   eyebrow="AI connection"
-                  title="Choose how Job Ops should think"
-                  description="Pick a provider first. Job Ops saves the configuration only after the server verifies the connection."
+                  title="Choose how BeEmployed should think"
+                  description="Pick a provider first. BeEmployed saves the configuration only after the server verifies the connection."
                 >
                   <LlmConnectionStep
                     apiKey={flow.watch("llmApiKey")}
@@ -675,6 +683,8 @@ function StepActions({
 }
 
 function ProfileStep(props: {
+  studentJobsOnly: boolean;
+  onStudentJobsOnlyChange: (value: boolean) => void;
   country: string;
   cities: string;
   workplaceTypes: Array<"remote" | "hybrid" | "onsite">;
@@ -698,7 +708,7 @@ function ProfileStep(props: {
     <StepShell
       eyebrow="Your search"
       title="Where do you want to work?"
-      description="These preferences seed new runs and help Job Ops prioritize location-aware and visa-sponsor sources. You can change them later."
+      description="Search across Belgium or choose specific cities. Student-only filtering is optional; leave it off for all roles matching your experience."
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Country or market">
@@ -722,11 +732,37 @@ function ProfileStep(props: {
           <Input
             value={props.cities}
             onChange={(event) => props.onCitiesChange(event.target.value)}
-            placeholder="London, Manchester"
+            placeholder={
+              props.country === "belgium"
+                ? "Leuven, Brussels, Antwerp"
+                : "City or region"
+            }
           />
         </Field>
       </div>
       <div className="space-y-3">
+        <Label
+          htmlFor="student-jobs-only"
+          className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/60 p-4"
+        >
+          <Checkbox
+            id="student-jobs-only"
+            checked={props.studentJobsOnly}
+            onCheckedChange={(value) =>
+              props.onStudentJobsOnlyChange(value === true)
+            }
+          />
+          <span>
+            <span className="block text-sm font-medium">
+              Only student employment
+            </span>
+            <span className="block text-sm text-muted-foreground">
+              Keep explicit student contracts and jobstudent roles. Internships,
+              graduate jobs and jobs supporting students are excluded. You can
+              change this in New search.
+            </span>
+          </span>
+        </Label>
         <Label>Workplace style</Label>
         <div className="grid gap-3 sm:grid-cols-3">
           {(["remote", "hybrid", "onsite"] as const).map((value) => (
@@ -759,8 +795,9 @@ function ProfileStep(props: {
             I need employer visa sponsorship
           </span>
           <span className="block text-sm text-muted-foreground">
-            Job Ops will show sponsor information and favor sponsor-aware
-            sources when available.
+            Include your work authorization needs in ranking preferences. A
+            Belgian employer’s support must be confirmed in the vacancy or
+            directly with them.
           </span>
         </span>
       </Label>
@@ -795,7 +832,7 @@ function ResumeStep({
     return (
       <StepShell
         eyebrow="Your resume"
-        title="Load the resume Job Ops should use"
+        title="Load the resume BeEmployed should use"
         description="Upload a file or connect Reactive Resume. After parsing, you’ll review the result before anything is marked complete."
       >
         <BaseResumeStep

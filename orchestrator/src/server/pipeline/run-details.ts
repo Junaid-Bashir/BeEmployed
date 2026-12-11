@@ -149,6 +149,7 @@ export function createPipelineRunResultSummary(
     jobsScored: null,
     jobsSelected: null,
     sourceErrors: [],
+    resultJobIds: [],
     ...overrides,
   };
 }

@@ -2,6 +2,7 @@ import {
   EXTRACTOR_SOURCE_METADATA,
   PIPELINE_EXTRACTOR_SOURCE_IDS,
 } from "@shared/extractors";
+import { isSourceAllowedForCountry } from "@shared/location-support.js";
 import { createAppSettings, createJob } from "@shared/testing/factories.js";
 import { describe, expect, it } from "vitest";
 import {
@@ -14,7 +15,7 @@ import {
 } from "./utils";
 
 describe("orchestrator utils", () => {
-  it("enables adzuna only when both app id and key are configured", () => {
+  it("enables Adzuna with credentials for its configured Belgium coverage", () => {
     const withCreds = createAppSettings({
       adzunaAppId: "app-id",
       adzunaAppKeyHint: "key-",
@@ -31,16 +32,27 @@ describe("orchestrator utils", () => {
   it("enables every credential-free pipeline source", () => {
     const enabled = getEnabledSources(createAppSettings());
     const credentialFree = PIPELINE_EXTRACTOR_SOURCE_IDS.filter(
-      (source) => !EXTRACTOR_SOURCE_METADATA[source].requiresCredentials,
+      (source) =>
+        !EXTRACTOR_SOURCE_METADATA[source].requiresCredentials &&
+        isSourceAllowedForCountry(source, "belgium"),
     );
 
     expect(enabled).toEqual(expect.arrayContaining(credentialFree));
+    for (const source of [
+      "gradcracker",
+      "ukvisajobs",
+      "jobindex",
+      "naukri",
+      "fiveamsat",
+      "wazzuf",
+    ])
+      expect(enabled).not.toContain(source);
   });
 
-  it("enables seek only when apify token is configured", () => {
+  it("excludes Seek even with credentials because it has no Belgium coverage", () => {
     const withToken = createAppSettings({ apifyTokenHint: "sk-" });
     const withoutToken = createAppSettings({ apifyTokenHint: null });
-    expect(getEnabledSources(withToken)).toContain("seek");
+    expect(getEnabledSources(withToken)).not.toContain("seek");
     expect(getEnabledSources(withoutToken)).not.toContain("seek");
   });
 

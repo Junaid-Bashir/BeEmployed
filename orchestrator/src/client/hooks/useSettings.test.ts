@@ -47,7 +47,7 @@ describe("useSettings", () => {
 
     await waitFor(() => {
       // settings is null, so showSponsorInfo should default to true
-      expect(result.current.showSponsorInfo).toBe(true);
+      expect(result.current.showSponsorInfo).toBe(false);
       expect(result.current.renderMarkdownInJobDescriptions).toBe(true);
     });
   });

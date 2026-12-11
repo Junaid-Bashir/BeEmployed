@@ -180,7 +180,7 @@ async function renderRxResumePdf(args: {
 
   try {
     importedResumeId = await importRxResume({
-      name: args.name?.trim() || `JobOps Tailored Resume ${jobId}`,
+      name: args.name?.trim() || `BeEmployed Tailored Resume ${jobId}`,
       data: importData,
     });
 

@@ -51,6 +51,21 @@ It exists to ensure:
 
 See [Find jobs](/docs/next/features/pipeline-run) for the search review flow.
 
+### Results by search run
+
+1. Open the jobs workspace after a search. The latest run is selected by default.
+2. Use **Search runs** to switch between searches labelled with their local date and time. **All results** includes every saved job, including manual imports.
+3. Use Ready, Discovered, All Jobs and the existing filters within the selected run. Counts, bulk selection, keyboard search and job details follow that run.
+4. Bookmark the page to keep the selected run (`?run=...`). A new search selects the latest run automatically; you can browse an older run while it continues.
+
+To name a run, select its tab, click **Rename search**, enter a name (up to 80 characters), and click **Save name**. For example, use `Python roles — Brussels`. Clear the field and save to restore the date/time label. Names are saved privately with the run and survive refreshes and restarts. The original timestamp remains in the tab's tooltip, and renaming does not change results or bookmarked links. **All results** cannot be renamed. Names are not sent to job portals, AI providers, or webhooks.
+
+New searches save their result job IDs in the workspace-scoped run record. Rediscovered saved jobs may appear in more than one run without duplicating the job itself. Job status and tailoring edits remain shared across those appearances. Deleted jobs disappear from run results.
+
+Older searches show **grouped by import time** because exact membership was not recorded. This approximation can include a manual import made during the same time window and cannot reconstruct rediscovered jobs. Their data is preserved; use **All results** when a job cannot be attributed to an older run. An interrupted older run without a completion time is not assigned an open-ended import window.
+
+If a run cannot load, use **Retry search runs** or **All results**. Run results never fall back silently to another run. Results and run history remain private to the active workspace and, in hosted mode, the current user. This change adds no external payloads or credentials to run records.
+
 ### Intended ready flow
 
 1. Manual flow:

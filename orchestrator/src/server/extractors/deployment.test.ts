@@ -3,6 +3,24 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("extractor deployment config", () => {
+  it("ships Belgian portals in every Docker stage and syncs their source in compose", async () => {
+    const dockerfile = await readFile(
+      resolve(process.cwd(), "../Dockerfile"),
+      "utf8",
+    );
+    const compose = await readFile(
+      resolve(process.cwd(), "../docker-compose.yml"),
+      "utf8",
+    );
+    expect(
+      dockerfile.match(/COPY extractors\/belgian\/package\*\.json/g),
+    ).toHaveLength(2);
+    expect(
+      dockerfile.match(/COPY extractors\/belgian \.\/extractors\/belgian/g),
+    ).toHaveLength(2);
+    expect(compose).toContain("path: ./extractors/belgian/src");
+    expect(compose).toContain("target: /app/extractors/belgian/src");
+  });
   it("ships the BambooHR career board package in Docker runtime images", async () => {
     const dockerfile = await readFile(resolve(process.cwd(), "../Dockerfile"), {
       encoding: "utf8",

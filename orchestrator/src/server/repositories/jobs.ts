@@ -46,6 +46,25 @@ function jobsScopeFilter() {
   return privateDataScopeFilter(jobs);
 }
 
+/** Resolve only current-workspace vacancies; chunk to stay below SQLite parameter limits. */
+export async function getJobIdsByUrls(urls: string[]): Promise<string[]> {
+  const unique = [...new Set(urls)];
+  const ids: string[] = [];
+  for (let offset = 0; offset < unique.length; offset += 200) {
+    const rows = await db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(
+        and(
+          jobsScopeFilter(),
+          inArray(jobs.jobUrl, unique.slice(offset, offset + 200)),
+        ),
+      );
+    ids.push(...rows.map((row) => row.id));
+  }
+  return ids;
+}
+
 function jobNotesScopeFilter() {
   return privateDataScopeFilter(jobNotes);
 }

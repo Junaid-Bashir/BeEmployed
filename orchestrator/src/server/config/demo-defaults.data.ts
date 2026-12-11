@@ -1,4 +1,5 @@
 import type { SettingKey } from "@server/repositories/settings";
+import { BELGIAN_SOURCE_IDS, BELGIAN_SOURCES } from "@shared/belgian-sources";
 import type {
   ApplicationStage,
   JobSource,
@@ -249,6 +250,12 @@ export const COMPANY_SUFFIXES = [
 ] as const;
 
 export const DEMO_SOURCE_BASE_URLS: Record<JobSource, string> = {
+  ...(Object.fromEntries(
+    BELGIAN_SOURCE_IDS.map((source) => [
+      source,
+      new URL(BELGIAN_SOURCES[source].url).origin,
+    ]),
+  ) as Record<(typeof BELGIAN_SOURCE_IDS)[number], string>),
   linkedin: "https://www.linkedin.com",
   indeed: "https://www.indeed.com",
   glassdoor: "https://www.glassdoor.com",

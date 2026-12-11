@@ -1,6 +1,11 @@
+import { BELGIAN_SOURCE_IDS } from "./belgian-sources";
 import type { JobSource } from "./types";
 
 const COUNTRY_ALIASES: Record<string, string> = {
+  be: "belgium",
+  belgique: "belgium",
+  belgië: "belgium",
+  belgie: "belgium",
   britain: "united kingdom",
   "czech republic": "czechia",
   eg: "egypt",
@@ -353,6 +358,8 @@ const SOURCE_SUPPORTED_COUNTRY_KEYS: Partial<Record<JobSource, string[]>> = {
 const SOURCE_SUPPORTED_COUNTRY_KEYS_NORMALIZED: Partial<
   Record<JobSource, string[]>
 > = {};
+for (const source of BELGIAN_SOURCE_IDS)
+  SOURCE_SUPPORTED_COUNTRY_KEYS[source] = ["belgium"];
 const SOURCE_SUPPORTED_COUNTRY_SETS: Partial<Record<JobSource, Set<string>>> =
   {};
 

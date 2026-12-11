@@ -1,214 +1,132 @@
-<div align="center">
-
-# Job<span>Ops</span>
-
-**One search across every board. One click to tailor your CV. One place to track it all.**
-
-Your ironman suit for job hunting. You still apply to every job yourself. JobOps just makes you ten times faster.
-
-<br>
-
-<a href="https://trendshift.io/repositories/22756" target="_blank"><img src="https://trendshift.io/api/badge/repositories/22756" alt="DaKheera47%2Fjob-ops | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
-
-[![Stars](https://img.shields.io/github/stars/DaKheera47/job-ops?style=social)](https://github.com/DaKheera47/job-ops)
-[![GHCR](https://img.shields.io/badge/docker-ghcr.io-blue?logo=docker&logoColor=white)](https://github.com/DaKheera47/job-ops/pkgs/container/job-ops)
-[![Release](https://github.com/DaKheera47/job-ops/actions/workflows/ghcr.yml/badge.svg)](https://github.com/DaKheera47/job-ops/actions/workflows/ghcr.yml)
-[![Contributors](https://img.shields.io/github/contributors-anon/dakheera47/job-ops)](https://github.com/DaKheera47/job-ops/graphs/contributors)
-
-<br>
-
-800+ users · 4,000+ job searches run · #3 on GitHub Trending for TypeScript
-
-<br>
-
-<img width="1200" height="600" alt="JobOps Dashboard" src="https://github.com/user-attachments/assets/14fdc392-0e96-43be-bc1f-cf819ab2afc4" />
-
-</div>
-
+---
+id: beemployed
+title: BeEmployed
+description: An AI-assisted job-search workspace focused on Belgium.
+sidebar_position: 1
 ---
 
-## What is JobOps?
+# BeEmployed 🇧🇪
 
-JobOps searches LinkedIn, Indeed, Glassdoor and 10+ job boards from one screen, rewrites your CV for each role, scores your fit, checks visa sponsorship status, and tracks every application in one place.
+**Find opportunities across Belgium. Understand your fit. Keep your job search organised.**
 
-It does not auto-apply. Recruiters can tell when applications are automated and it gets you blacklisted. JobOps gives you the speed without sacrificing quality.
+A Belgium-focused adaptation of [JobOps](https://github.com/DaKheera47/job-ops), originally created by [Shaheer Sarfaraz](https://github.com/DaKheera47) and its contributors.
 
-<div align="center">
+![BeEmployed dashboard with Belgian vacancies and an AI-generated job brief](assets/screenshots/dashboard.jpg)
 
-https://github.com/user-attachments/assets/ec5bc249-aad5-41f2-b1ff-f7b3b6e6f7b8
+## What it is
 
-</div>
+A self-hosted assistant that brings vacancies into one workspace and uses your configured AI provider to assess them against your CV, skills, and experience.
 
----
+- **Search Belgium:** local city examples, a Brussels-centred map, and Belgium-compatible portal choices.
+- **Assess fit:** AI match scores, job summaries, requirements, and missing information.
+- **Organise searches:** separate result tabs for each run, with names that persist after restarting.
+- **Prepare applications:** review a role, tailor your CV, and track your application.
+- **Choose your search:** general employment, internships, graduate opportunities, or optional student-only filtering.
+- **Bring your AI provider:** configure a supported provider during onboarding. Availability depends on your installation and credentials.
 
-## Quick Start
+You choose where to apply and submit applications yourself. AI scores are suggestions, not guarantees of eligibility, suitability, interviews, or offers.
 
-Prefer a guided walkthrough? Follow the [Self-Hosting Guide](https://jobops.dakheera47.com/docs/getting-started/self-hosting).
+## Why it exists
 
-```bash
-git clone https://github.com/DaKheera47/job-ops.git
-cd job-ops
-docker compose up -d
+Searching the same websites can mean missing opportunities elsewhere. This adaptation focuses the existing JobOps workflow on Belgium, so you can spend less time repeating searches and more time reviewing relevant roles.
+
+### Belgian sources
+
+| Sources | Focus |
+| --- | --- |
+| VDAB, Actiris, Le Forem | Regional Belgian vacancy portals |
+| AGO, Jobat, StepStone Belgium | General employment |
+| ICTjob Belgium, EnglishJobs.be | Specialist searches |
+| imec.istart Job Board, Wellfound Belgium, RemJobs | Startup, technology, or remote opportunities |
+| Student.be, StudentJob.be | Student and early-career opportunities |
+| LinkedIn, Indeed, Glassdoor and other compatible integrations | Belgium searches, subject to configuration and access limits |
+
+A listed integration does **not** search every vacancy or always return results. Some portals provide bounded public-page samples. Dynamic pages, access restrictions, incomplete vacancy details, and rate limits reduce coverage. Review each run's warnings and the [Belgian portal guide](docs-site/docs/extractors/belgian.md).
+
+UK-only portals are excluded from the new-search picker. UK sponsor-registry badges are hidden because that registry is not evidence of Belgian employer support. Historical source identifiers remain intact.
+
+## How to use it
+
+### Run from source with Docker
+
+Install and start Docker Desktop (or Docker Engine with BuildKit), then run:
+
+```powershell
+git clone https://github.com/Junaid-Bashir/BeEmployed.git
+cd BeEmployed
+docker build -t beemployed:local .
+docker run -d --name beemployed -p 127.0.0.1:3005:3001 -v beemployed-data:/app/data -v beemployed-codex:/app/codex-home -e CODEX_HOME=/app/codex-home beemployed:local
 ```
 
-Open `http://localhost:3005` and follow the onboarding wizard. You'll be searching in under 10 minutes.
+Open [http://localhost:3005](http://localhost:3005), create your account, and follow onboarding.
 
-Sign-in uses JobOps accounts by default, and can also use Google, GitHub, or any OpenID Connect provider — see the [SSO Setup Guide](https://jobops.dakheera47.com/docs/next/getting-started/sso-setup).
+Build this repository locally: the upstream JobOps prebuilt container does not include these changes. These commands create a separate installation with fresh data; they do not import an existing local database or CV. The dashboard is bound to your own computer.
 
----
+```powershell
+docker stop beemployed
+docker start beemployed
+```
 
-## How It Works
+Named volumes persist application data and optional Codex authentication. Back them up before changing or removing volumes.
 
-| Step | What happens |
-|------|-------------|
-| **Search** | Scrapes 10+ job boards for roles matching your criteria |
-| **Score** | AI ranks each job 0-100 against your profile |
-| **Tailor** | Generates a rewritten CV matched to each job description |
-| **Export** | Creates a polished PDF locally, or via [Reactive Resume](https://rxresu.me) |
-| **Track** | Connects to Gmail and auto-detects interviews, offers, and rejections |
+### Develop locally on Windows
 
----
+Use Node.js 22, npm, Git, and Python 3.11 or newer. From the repository root:
 
-## Supported Job Boards
+```powershell
+npm ci
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r extractors/jobspy/requirements.txt
+$env:DATA_DIR = Join-Path $PWD 'data'
+$env:PYTHON_PATH = Join-Path $PWD '.venv\Scripts\python.exe'
+$env:PORT = '3005'
+npm --workspace orchestrator run build:client
+npm --workspace orchestrator run start
+```
 
-| Platform | Focus |
-|----------|-------|
-| LinkedIn | Global |
-| Indeed | Global |
-| Glassdoor | Global |
-| Adzuna | Multi-country API |
-| Hiring Cafe | Global |
-| startup.jobs | Startup/remote roles |
-| Working Nomads | Remote-only |
-| Gradcracker | STEM/Grads (UK) |
-| UK Visa Jobs | Sponsorship (UK) |
-| Golang Jobs | Go developers |
-| Seek | Australia/NZ (via Apify) |
-| EuroJobs | IT roles in Europe |
-| WUZZUF | Egypt (Job Board) |
-| Khamsat | Egypt (Freelance) |
+Open [http://localhost:3005](http://localhost:3005). For live development, use `npm --workspace orchestrator run dev` instead of the last two commands. PDF renderers and some integrations need additional dependencies; see the upstream guides below. Back up existing installations before explicit database migrations.
 
-Custom extractors can be added via TypeScript. See the [extractor docs](https://jobops.dakheera47.com/docs/extractors/overview).
+### Set up your first search
 
----
+1. Create your local account.
+2. Add your CV or connect a supported resume source.
+3. Configure an AI provider and verify its connection. Provider requests may incur charges.
+4. Review Belgium as the market. Choose cities or a map radius, job titles, workplace preferences, and portals.
+5. Leave **Only student employment** off for general searches. Enable it only for explicit student employment; it excludes internships and graduate roles.
+6. Run the search and review warnings, job briefs, and match assessments.
+7. Rename the run tab to identify it later. Clear its name to restore the date/time label.
+8. Review and tailor an application for a role you want to pursue.
 
-## Post-Application Tracking
+AI features send required information to your configured provider; resume import and tailoring can include CV content. This is not an entirely offline workflow unless you configure suitable local services. Do not upload environment files, databases, CVs, provider keys, or login caches to GitHub. Application data stays in the configured data directory or Docker volume.
 
-Connect your Gmail and JobOps watches for recruiter replies automatically.
+## Common problems
 
-- *"We'd like to invite you to interview..."* → Status updates to **Interviewing**
-- *"Unfortunately we won't be progressing..."* → Status updates to **Rejected**
+- **Too few matches:** broaden titles or locations, leave student-only filtering off unless needed, and inspect warnings. A larger result budget cannot bypass access restrictions.
+- **A portal is blocked:** open the original website and manually import a vacancy. The app does not bypass login, CAPTCHA, paywalls, or rate limits.
+- **LinkedIn or Indeed fails locally:** confirm JobSpy dependencies are installed and `PYTHON_PATH` points to the correct interpreter.
+- **Old branding appears:** rebuild the client or local container, then refresh.
+- **Port 3005 is already in use:** stop your existing instance or choose a different host port. Keep one process per local data directory.
+- **AI or PDF generation fails:** verify provider credentials and the dependencies required by your renderer.
 
-No manual updates. No spreadsheets. See the [tracking docs](https://jobops.dakheera47.com/docs/features/post-application-tracking) for setup.
+## Related pages
 
----
+- [Belgian portal limits](docs-site/docs/extractors/belgian.md)
+- [Search workflow and run tabs](docs-site/docs/features/orchestrator.md)
+- [JobSpy configuration](docs-site/docs/extractors/jobspy.md)
+- [Upstream self-hosting guide](https://jobops.dakheera47.com/docs/getting-started/self-hosting)
+- [Upstream documentation](https://jobops.dakheera47.com/docs/)
+- [Contributor guide](CONTRIBUTING.md) — inherited from upstream; review its contributor terms before submitting changes.
 
-## AI Providers
+### Project status
 
-JobOps works with the model provider you already use:
+An independently maintained adaptation, not the official JobOps hosted service. Bugs, incomplete portal coverage, and breaking upstream changes are possible. Issues and improvements to Belgian sources, matching, accessibility, and documentation are welcome.
 
-- Atlas Cloud
-- LiteLLM (self-hosted gateway to 100+ providers: Bedrock, Azure, Vertex AI, and more)
-- Codex (local app-server in Docker, authenticated with `codex login`)
-- OpenAI
-- Claude (Anthropic)
-- GLM / Zhipu AI
-- Google Gemini
-- OpenRouter
-- Requesty
-- [API Route](https://www.api-route.com/)
-- Any OpenAI-compatible endpoint (Ollama, LM Studio, etc.)
+Internal package names, environment variables, storage keys, and some service identifiers retain `jobops` / `job-ops` for compatibility. The visible application name is BeEmployed.
 
----
+### License and credits
 
-## Cloud
+This repository retains the upstream [LICENSE](LICENSE): **GNU AGPLv3 with the Commons Clause condition**. See the complete license for its terms; this adaptation does not replace or remove them.
 
-Don't want to self-host? JobOps Cloud gives you your own hosted instance with nothing to install.
+Original project: [JobOps by Shaheer Sarfaraz and contributors](https://github.com/DaKheera47/job-ops). Belgium-focused adaptation: [Junaid Bashir](https://github.com/Junaid-Bashir).
 
-<div align="center">
-
-| | BYOK | Zero Setup |
-|---|:---:|:---:|
-| **Price** | £20/month | £30/month |
-| **All features** | ✓ | ✓ |
-| **Your own instance** | ✓ | ✓ |
-| **Managed updates** | ✓ | ✓ |
-| **AI provider** | Bring your own key | Included, no config needed |
-| | [Get Started](https://buy.stripe.com/bJeeVc67v9S42AFeWj4c800) | [Get Started](https://buy.stripe.com/dRmbJ0cvT2pC2AF6pN4c801) |
-
-</div>
-
-Hosted instances may enforce per-user monthly quotas for expensive actions
-such as searches, AI tailoring, Ghostwriter generations, and PDF exports. When a
-hosted quota is exhausted, the action is blocked with a clear API error; local
-self-hosted/default mode is unaffected unless hosted quotas are explicitly
-enabled.
-
-Self-hosted will always be free and open source.
-
----
-
-## Documentation
-
-- [Documentation Home](https://jobops.dakheera47.com/docs/)
-- [Self-Hosting Guide](https://jobops.dakheera47.com/docs/getting-started/self-hosting)
-- [Feature Overview](https://jobops.dakheera47.com/docs/features/overview)
-- [Orchestrator Pipeline](https://jobops.dakheera47.com/docs/features/orchestrator)
-- [Extractor System](https://jobops.dakheera47.com/docs/extractors/overview)
-- [Troubleshooting](https://jobops.dakheera47.com/docs/troubleshooting/common-problems)
-
----
-
-## Contributing
-
-Contributions are welcome. Whether it's code, docs, or new extractors, start with [`CONTRIBUTING.md`](./CONTRIBUTING.md).
-
-<a href="https://github.com/DaKheera47/job-ops/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=DaKheera47/job-ops" />
-</a>
-
----
-
-## Special Thanks
-
-Open-source tools and communities that make JobOps possible:
-
-- [jobspy](https://github.com/Bunsly/JobSpy) — Python-based multi-source job scraping library powering the jobspy extractor
-
----
-
-## Star History
-
-<div align="center">
-
-<a href="https://star-history.dera.page/#DaKheera47/job-ops&type=date&legend=top-left">
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=DaKheera47/job-ops&type=date&theme=dark&legend=top-left" />
-<source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=DaKheera47/job-ops&type=date&legend=top-left" />
-<img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=DaKheera47/job-ops&type=date&legend=top-left" />
-</picture>
-</a>
-
-</div>
-
----
-
-## Analytics
-
-JobOps includes anonymous usage analytics (Umami) to help improve the product. To opt out, block `umami.dakheera47.com` in your firewall or DNS.
-
-## License
-
-**AGPLv3 + Commons Clause**
-
-You can self-host, use, and modify JobOps freely. You cannot sell the software itself or offer paid hosted services whose value substantially comes from JobOps. See [LICENSE](LICENSE).
-
----
-
-<div align="center">
-
-Built by [Shaheer Sarfaraz](https://github.com/DaKheera47)
-
-[Website](https://jobops.app) · [Cloud](https://jobops.app) · [Documentation](https://jobops.dakheera47.com/docs/) · [Ko-fi](https://ko-fi.com/shaheersarfaraz)
-
-</div>
+Thanks also to the upstream dependencies and communities, including [JobSpy](https://github.com/Bunsly/JobSpy) and [Reactive Resume](https://github.com/AmruthPillai/Reactive-Resume).

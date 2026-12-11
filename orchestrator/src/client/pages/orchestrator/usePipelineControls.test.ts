@@ -21,7 +21,7 @@ describe("usePipelineControls", () => {
     } as never);
   });
 
-  it("tracks manual import provenance when a job is imported", async () => {
+  it("tracks manual import provenance and opens the job in All results", async () => {
     const loadJobs = vi.fn().mockResolvedValue(undefined);
     const navigateWithContext = vi.fn();
 
@@ -52,7 +52,9 @@ describe("usePipelineControls", () => {
       },
     );
     expect(loadJobs).toHaveBeenCalledOnce();
-    expect(navigateWithContext).toHaveBeenCalledWith("ready", "job-1");
+    expect(navigateWithContext).toHaveBeenCalledWith("ready", "job-1", false, {
+      run: "all",
+    });
   });
 
   it("opens search independently of a legacy import preference", () => {

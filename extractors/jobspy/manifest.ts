@@ -56,6 +56,10 @@ export const manifest: ExtractorManifest = {
       location:
         context.settings.searchCities ?? context.settings.jobspyLocation,
       resultsWanted,
+      // Discovery needs vacancy cards; fetching every LinkedIn description can
+      // exhaust the whole source deadline before other terms/cities are searched.
+      linkedinFetchDescription: false,
+      shouldCancel: context.shouldCancel,
       countryIndeed: context.settings.jobspyCountryIndeed,
       workplaceTypes: context.settings.workplaceTypes
         ? JSON.parse(context.settings.workplaceTypes)

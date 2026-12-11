@@ -28,7 +28,7 @@ const authUser = {
   isDisabled: false,
   hasPassword: false,
   workspaceId: "tenant_default",
-  workspaceName: "JobOps",
+  workspaceName: "BeEmployed",
   createdAt: "2026-05-13T00:00:00.000Z",
   updatedAt: "2026-05-13T00:00:00.000Z",
 };

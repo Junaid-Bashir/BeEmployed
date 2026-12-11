@@ -137,7 +137,7 @@ export function PictureSection({
         <Alert>
           <AlertDescription>
             {pictureDisabledReason ??
-              "Pictures require JobOps to be reachable at a public URL."}
+              "Pictures require BeEmployed to be reachable at a public URL."}
           </AlertDescription>
         </Alert>
       ) : null}

@@ -279,12 +279,10 @@ describe("OnboardingPage", () => {
     vi.mocked(api.saveOnboardingProfile).mockResolvedValue(resumeStatus);
 
     await renderPage();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Select country" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Belgium" }));
     const countrySearch = screen.getByPlaceholderText("Search country...");
     fireEvent.change(countrySearch, {
-      target: { value: "United Kingdom" },
+      target: { value: "Belgium" },
     });
     await waitFor(() =>
       expect(
@@ -297,7 +295,7 @@ describe("OnboardingPage", () => {
     await waitFor(() =>
       expect(api.saveOnboardingProfile).toHaveBeenCalledWith(
         expect.objectContaining({
-          country: "united kingdom",
+          country: "belgium",
           cities: [],
         }),
       ),

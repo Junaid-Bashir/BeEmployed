@@ -37,6 +37,7 @@ const profileActionSchema = z.object({
     .min(1)
     .max(3),
   requiresVisaSponsorship: z.boolean(),
+  studentJobsOnly: z.boolean().optional(),
 });
 
 const resumeConfirmActionSchema = z.object({

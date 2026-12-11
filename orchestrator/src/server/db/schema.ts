@@ -404,6 +404,7 @@ export const interviews = sqliteTable("interviews", {
 
 export const pipelineRuns = sqliteTable("pipeline_runs", {
   id: text("id").primaryKey(),
+  name: text("name"),
   tenantId: text("tenant_id")
     .notNull()
     .default("tenant_default")

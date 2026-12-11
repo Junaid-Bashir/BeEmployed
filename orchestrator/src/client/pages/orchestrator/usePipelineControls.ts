@@ -29,10 +29,12 @@ type UsePipelineControlsArgs = {
   pipelineSources: JobSource[];
   watchlistSelectedSourceIds?: string[];
   loadJobs: () => Promise<void>;
+  onSearchStarted?: () => void;
   navigateWithContext: (
     newTab: string,
     newJobId?: string | null,
     isReplace?: boolean,
+    overrides?: { run: string },
   ) => void;
 };
 
@@ -58,6 +60,7 @@ export function usePipelineControls(
     watchlistSelectedSourceIds,
     loadJobs,
     navigateWithContext,
+    onSearchStarted,
   } = args;
 
   const [isRunModeModalOpen, setIsRunModeModalOpen] = useState(false);
@@ -132,6 +135,7 @@ export function usePipelineControls(
           matchStrictness: config.matchStrictness,
           watchlistSelectedSourceIds: config.watchlistSelectedSourceIds,
         });
+        onSearchStarted?.();
         toast.message("Search started", {
           description: `Sources: ${config.sources.join(", ")}. This may take a few minutes.`,
         });
@@ -141,7 +145,7 @@ export function usePipelineControls(
         showErrorToast(error, "Failed to start search");
       }
     },
-    [setIsPipelineRunning],
+    [setIsPipelineRunning, onSearchStarted],
   );
 
   const handleCancelPipeline = useCallback(async () => {
@@ -257,7 +261,7 @@ export function usePipelineControls(
         manual_import_source_host: imported.sourceHost ?? undefined,
       });
       await loadJobs();
-      navigateWithContext("ready", imported.jobId);
+      navigateWithContext("ready", imported.jobId, false, { run: "all" });
     },
     [loadJobs, navigateWithContext],
   );

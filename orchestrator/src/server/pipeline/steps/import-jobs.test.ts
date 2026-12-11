@@ -8,6 +8,7 @@ vi.mock("@infra/logger", () => ({
 
 vi.mock("@server/repositories/jobs", () => ({
   createJobs: vi.fn(async () => ({ created: 1, skipped: 0 })),
+  getJobIdsByUrls: vi.fn(async () => ["job-1"]),
 }));
 
 vi.mock("../progress", () => ({
@@ -28,7 +29,9 @@ describe("importJobsStep", () => {
       jobUrl: "https://example.com/jobs/1",
     };
 
-    await importJobsStep({ discoveredJobs: [job] });
+    const result = await importJobsStep({ discoveredJobs: [job] });
+    expect(result.jobIds).toEqual(["job-1"]);
+    expect(jobsRepo.getJobIdsByUrls).toHaveBeenCalledWith([job.jobUrl]);
 
     const onProgress = vi.mocked(jobsRepo.createJobs).mock.calls[0]?.[1];
     expect(onProgress).toBeTypeOf("function");

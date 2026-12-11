@@ -65,7 +65,7 @@ vi.mock("../api", () => ({
     isSystemAdmin: false,
     isDisabled: false,
     workspaceId: "tenant_default",
-    workspaceName: "JobOps",
+    workspaceName: "BeEmployed",
     createdAt: "2026-04-27T00:00:00.000Z",
     updatedAt: "2026-04-27T00:00:00.000Z",
   }),
@@ -772,7 +772,9 @@ describe("SettingsPage", () => {
     renderPage();
 
     await openDisplaySection();
-    fireEvent.click(screen.getByLabelText(/show visa sponsor information/i));
+    fireEvent.click(
+      screen.getByLabelText(/Render Markdown in job descriptions/i),
+    );
 
     const saveButton = getSaveButton();
     await waitFor(() => expect(saveButton).toBeEnabled());
@@ -782,7 +784,7 @@ describe("SettingsPage", () => {
     expect(api.updateSettings).toHaveBeenCalledWith(
       expect.objectContaining({
         model: "gpt-4.1-mini",
-        showSponsorInfo: false,
+        renderMarkdownInJobDescriptions: false,
       }),
     );
   });
@@ -806,16 +808,19 @@ describe("SettingsPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("enables save button when display setting is changed", async () => {
+  it("enables save for Belgian display preferences without UK sponsor controls", async () => {
     vi.mocked(api.getSettings).mockResolvedValue(baseSettings);
     renderPage();
     const saveButton = getSaveButton();
 
     await openDisplaySection();
-    const sponsorCheckbox = screen.getByLabelText(
-      /show visa sponsor information/i,
+    expect(
+      screen.queryByLabelText(/show visa sponsor information/i),
+    ).not.toBeInTheDocument();
+    const markdownCheckbox = screen.getByLabelText(
+      /Render Markdown in job descriptions/i,
     );
-    fireEvent.click(sponsorCheckbox);
+    fireEvent.click(markdownCheckbox);
     await waitFor(() => expect(saveButton).toBeEnabled());
   });
 
@@ -829,10 +834,13 @@ describe("SettingsPage", () => {
     renderPage();
 
     await openDisplaySection();
-    const sponsorCheckbox = screen.getByLabelText(
-      /show visa sponsor information/i,
+    expect(
+      screen.queryByLabelText(/show visa sponsor information/i),
+    ).not.toBeInTheDocument();
+    const markdownCheckbox = screen.getByLabelText(
+      /Render Markdown in job descriptions/i,
     );
-    fireEvent.click(sponsorCheckbox);
+    fireEvent.click(markdownCheckbox);
 
     const saveButton = getSaveButton();
     await waitFor(() => expect(saveButton).toBeEnabled());
@@ -969,7 +977,7 @@ describe("SettingsPage", () => {
     vi.mocked(api.validateRxresume).mockResolvedValue({
       valid: false,
       message:
-        "JobOps could not verify Reactive Resume because the instance is unavailable right now.",
+        "BeEmployed could not verify Reactive Resume because the instance is unavailable right now.",
       status: 0,
     });
 
@@ -987,7 +995,7 @@ describe("SettingsPage", () => {
     ).toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledWith("Settings saved");
     expect(toast.info).toHaveBeenCalledWith(
-      "Settings saved, but JobOps could not verify Reactive Resume because the instance is unavailable.",
+      "Settings saved, but BeEmployed could not verify Reactive Resume because the instance is unavailable.",
     );
   });
 
@@ -1024,7 +1032,7 @@ describe("SettingsPage", () => {
     vi.mocked(api.validateRxresume).mockResolvedValue({
       valid: false,
       message:
-        "JobOps could not verify Reactive Resume because the instance is unavailable right now.",
+        "BeEmployed could not verify Reactive Resume because the instance is unavailable right now.",
       status: 0,
     });
 

@@ -278,7 +278,7 @@ export const JobDetailsEditDrawer: React.FC<JobDetailsEditDrawerProps> = ({
                     onChange={(value) =>
                       setDraft((prev) => ({ ...prev, location: value }))
                     }
-                    placeholder="e.g. London, UK"
+                    placeholder="e.g. Brussels, Belgium"
                   />
                   <FieldInput
                     id="edit-salary"
@@ -287,7 +287,7 @@ export const JobDetailsEditDrawer: React.FC<JobDetailsEditDrawerProps> = ({
                     onChange={(value) =>
                       setDraft((prev) => ({ ...prev, salary: value }))
                     }
-                    placeholder="e.g. GBP 90k-110k"
+                    placeholder="e.g. EUR 15/hour"
                   />
                   <FieldInput
                     id="edit-deadline"

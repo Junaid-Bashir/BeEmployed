@@ -6,7 +6,7 @@ import {
   requestTimeout,
   serviceUnavailable,
 } from "@infra/errors";
-import { fail, ok, okWithMeta } from "@infra/http";
+import { asyncRoute, fail, ok, okWithMeta } from "@infra/http";
 import { logger } from "@infra/logger";
 import { runWithRequestContext } from "@infra/request-context";
 import { sanitizeUnknown } from "@infra/sanitize";
@@ -265,6 +265,49 @@ pipelineRouter.get("/runs", async (_req: Request, res: Response) => {
     );
   }
 });
+
+pipelineRouter.get(
+  "/result-runs",
+  asyncRoute(async (_req, res) => {
+    ok(res, await pipelineRepo.getRecentPipelineRuns(null));
+  }),
+);
+
+pipelineRouter.patch(
+  "/runs/:id",
+  asyncRoute(async (req, res) => {
+    const { name } = z
+      .object({
+        name: z
+          .string()
+          .trim()
+          .max(80)
+          .refine(
+            (value) => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value),
+            "Use a single-line name",
+          )
+          .nullable(),
+      })
+      .strict()
+      .parse(req.body);
+    const run = await pipelineRepo.renamePipelineRun(
+      req.params.id,
+      name || null,
+    );
+    if (!run) throw notFound("Pipeline run not found");
+    logger.info("Search run renamed", { pipelineRunId: run.id });
+    ok(res, run);
+  }),
+);
+
+pipelineRouter.get(
+  "/runs/:id/jobs",
+  asyncRoute(async (req, res) => {
+    const results = await pipelineRepo.getPipelineRunJobs(req.params.id);
+    if (!results) throw notFound("Pipeline run not found");
+    ok(res, results);
+  }),
+);
 
 const pipelineSearchPresetConfigSchema = z.object({
   searchTerms: z.array(z.string().trim().min(1).max(200)).min(1).max(100),

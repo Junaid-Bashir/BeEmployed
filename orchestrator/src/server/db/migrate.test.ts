@@ -14,6 +14,36 @@ describe.sequential("database migrations", () => {
     }
   });
 
+  it("preserves run names, ownership and result membership when migrations run again", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "job-ops-run-name-"));
+    const initialize = `
+      import {join} from 'node:path';
+      import {pathToFileURL} from 'node:url';
+      import Database from 'better-sqlite3';
+      await import(pathToFileURL(join(process.cwd(), 'src/server/db/migrate.ts')).href);
+      const db = new Database(join(process.env.DATA_DIR, 'jobs.db'));
+      db.prepare("INSERT INTO users (id, username, password_hash, password_salt) VALUES ('owner', 'owner', 'hash', 'salt')").run();
+      db.prepare("INSERT INTO pipeline_runs (id, tenant_id, user_id, name, requested_config, effective_config, result_summary) VALUES (?, ?, ?, ?, ?, ?, ?)").run('named-run', 'tenant_default', 'owner', 'Python — Brussels', '{"topN":10}', '{"country":"belgium"}', '{"resultJobIds":["job-1"]}');
+      db.close();
+    `;
+    const verify = `
+      import {join} from 'node:path';
+      import {pathToFileURL} from 'node:url';
+      import Database from 'better-sqlite3';
+      await import(pathToFileURL(join(process.cwd(), 'src/server/db/migrate.ts')).href);
+      const db = new Database(join(process.env.DATA_DIR, 'jobs.db'));
+      const run = db.prepare("SELECT * FROM pipeline_runs WHERE id='named-run'").get();
+      if (run.name !== 'Python — Brussels' || run.user_id !== 'owner' || JSON.parse(run.result_summary).resultJobIds[0] !== 'job-1' || JSON.parse(run.requested_config).topN !== 10 || JSON.parse(run.effective_config).country !== 'belgium') throw new Error('Run metadata lost during repeated migration');
+      db.close();
+    `;
+    for (const script of [initialize, verify])
+      execFileSync(
+        process.execPath,
+        ["--import", "tsx", "--input-type=module", "-e", script],
+        { env: { ...process.env, DATA_DIR: tempDir }, stdio: "pipe" },
+      );
+  });
+
   it("boots when an older pipeline_runs table lacks config_snapshot", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "job-ops-migrate-"));
     const script = `

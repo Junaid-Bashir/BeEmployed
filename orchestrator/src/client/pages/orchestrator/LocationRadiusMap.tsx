@@ -32,6 +32,7 @@ function initialView(country: string): {
   center: [number, number];
   zoom: number;
 } {
+  if (country === "belgium") return { center: [50.85, 4.35], zoom: 8 };
   if (country === "united kingdom") return { center: [54.5, -3], zoom: 5 };
   if (country === "united states") return { center: [39, -98], zoom: 4 };
   return { center: [20, 0], zoom: 2 };

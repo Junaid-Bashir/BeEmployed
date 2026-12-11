@@ -51,7 +51,7 @@ export function AutomaticSaveSearchDialog({
                 onSave();
               }
             }}
-            placeholder="e.g. London platform roles"
+            placeholder="e.g. Belgian student jobs"
           />
         </div>
         <DialogFooter>

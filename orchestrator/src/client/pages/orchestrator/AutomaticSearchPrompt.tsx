@@ -7,12 +7,12 @@ const SEARCH_PROMPT_EXAMPLES = [
   {
     label: "Backend roles",
     prompt:
-      "Backend engineering jobs in Manchester. Prefer TypeScript or Python and hybrid or remote roles.",
+      "Backend engineering jobs in Brussels. Prefer TypeScript or Python and hybrid or remote roles.",
   },
   {
     label: "Graduate jobs",
     prompt:
-      "Graduate software engineering jobs in Manchester. Prefer backend or API work and hybrid or remote roles.",
+      "Graduate software engineering jobs in Brussels. Prefer backend or API work and hybrid or remote roles.",
   },
   {
     label: "Paid internships",
@@ -55,7 +55,7 @@ export function AutomaticSearchPrompt({
         id="search-plan-prompt"
         value={searchPrompt}
         onChange={(event) => onSearchPromptChange(event.target.value)}
-        placeholder="Backend roles in Manchester. Hybrid or remote, using TypeScript or Python."
+        placeholder="Backend roles in Brussels. Hybrid or remote, using TypeScript or Python."
         className="min-h-36 resize-y rounded-lg bg-background px-4 py-3 text-base leading-7 shadow-none"
       />
 

@@ -74,6 +74,7 @@ const CLI_PROVIDERS = new Set(["codex", "gemini_cli", "claude_cli"]);
 // settings repository for extractor compatibility, but are not server-level
 // maintenance settings and must remain editable by authenticated non-admins.
 const NON_ADMIN_SEARCH_SETTING_KEYS = new Set<keyof UpdateSettingsInput>([
+  "studentJobsOnly",
   "searchTerms",
   "workplaceTypes",
   "locationSearchScope",

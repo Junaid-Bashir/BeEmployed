@@ -6,7 +6,12 @@ import { progressHelpers } from "../progress";
 
 export async function importJobsStep(args: {
   discoveredJobs: CreateJobInput[];
-}): Promise<{ created: number; skipped: number; fuzzyMerged: number }> {
+}): Promise<{
+  created: number;
+  skipped: number;
+  fuzzyMerged: number;
+  jobIds: string[];
+}> {
   logger.info("Importing discovered jobs", {
     discovered: args.discoveredJobs.length,
   });
@@ -40,5 +45,8 @@ export async function importJobsStep(args: {
 
   progressHelpers.importComplete(created, skipped + fuzzyMerged);
 
-  return { created, skipped, fuzzyMerged };
+  const jobIds = await jobsRepo.getJobIdsByUrls(
+    dedupedJobs.map((job) => job.jobUrl),
+  );
+  return { created, skipped, fuzzyMerged, jobIds };
 }

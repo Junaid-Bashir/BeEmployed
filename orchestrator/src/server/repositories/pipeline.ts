@@ -7,10 +7,11 @@ import type {
   PipelineRun,
   PipelineRunConfigSnapshot,
   PipelineRunInsights,
+  PipelineRunJobsResponse,
   PipelineRunResultSummary,
   PipelineRunSavedDetails,
 } from "@shared/types";
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, schema } from "../db/index";
 import {
   getPrivateDataScope,
@@ -32,6 +33,7 @@ function mapRowToPipelineRun(
 ): PipelineRun {
   return {
     id: row.id,
+    name: row.name ?? null,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
     status: row.status as PipelineRun["status"],
@@ -102,6 +104,7 @@ export async function createPipelineRun(args?: {
 
   return {
     id,
+    name: null,
     startedAt: now,
     completedAt: null,
     status: "running",
@@ -164,16 +167,64 @@ export async function getLatestPipelineRun(): Promise<PipelineRun | null> {
  * Get recent pipeline runs.
  */
 export async function getRecentPipelineRuns(
-  limit: number = 10,
+  limit: number | null = 10,
 ): Promise<PipelineRun[]> {
-  const rows = await db
+  const query = db
     .select()
     .from(pipelineRuns)
     .where(pipelineRunsScopeFilter())
-    .orderBy(desc(pipelineRuns.startedAt))
-    .limit(limit);
+    .orderBy(desc(pipelineRuns.startedAt));
+  const rows = limit === null ? await query : await query.limit(limit);
 
   return rows.map(mapRowToPipelineRun);
+}
+
+export async function getPipelineRunJobs(
+  id: string,
+): Promise<PipelineRunJobsResponse | null> {
+  const [run] = await db
+    .select()
+    .from(pipelineRuns)
+    .where(and(pipelineRunsScopeFilter(), eq(pipelineRuns.id, id)))
+    .limit(1);
+  if (!run) return null;
+  const summary = run.resultSummary as PipelineRunResultSummary | null;
+  const recorded = Array.isArray(summary?.resultJobIds);
+  if (recorded) {
+    const ids = [
+      ...new Set(
+        summary.resultJobIds?.filter((value) => typeof value === "string") ??
+          [],
+      ),
+    ];
+    const jobIds: string[] = [];
+    for (let offset = 0; offset < ids.length; offset += 200) {
+      const rows = await db
+        .select({ id: jobs.id })
+        .from(jobs)
+        .where(
+          and(
+            jobsScopeFilter(),
+            inArray(jobs.id, ids.slice(offset, offset + 200)),
+          ),
+        );
+      jobIds.push(...rows.map((row) => row.id));
+    }
+    return { jobIds, attribution: "recorded" };
+  }
+  // Legacy runs did not record membership. Do not infer open-ended date ranges.
+  if (!run.completedAt) return { jobIds: [], attribution: "import-time" };
+  const rows = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        jobsScopeFilter(),
+        gte(jobs.createdAt, run.startedAt),
+        lte(jobs.createdAt, run.completedAt),
+      ),
+    );
+  return { jobIds: rows.map((row) => row.id), attribution: "import-time" };
 }
 
 export async function getPipelineRunById(
@@ -185,6 +236,18 @@ export async function getPipelineRunById(
     .where(and(pipelineRunsScopeFilter(), eq(pipelineRuns.id, id)))
     .limit(1);
 
+  return row ? mapRowToPipelineRun(row) : null;
+}
+
+export async function renamePipelineRun(
+  id: string,
+  name: string | null,
+): Promise<PipelineRun | null> {
+  const [row] = await db
+    .update(pipelineRuns)
+    .set({ name })
+    .where(and(pipelineRunsScopeFilter(), eq(pipelineRuns.id, id)))
+    .returning();
   return row ? mapRowToPipelineRun(row) : null;
 }
 

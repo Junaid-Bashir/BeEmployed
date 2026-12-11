@@ -177,6 +177,16 @@ const pipelineRunsHasConfigSnapshot = tableHasColumn(
   "config_snapshot",
 );
 const pipelineRunsHasTenantId = tableHasColumn("pipeline_runs", "tenant_id");
+const pipelineRunPreservedColumns = [
+  "user_id",
+  "name",
+  "requested_config",
+  "effective_config",
+  "result_summary",
+];
+const pipelineRunPreservedSelect = pipelineRunPreservedColumns
+  .map((column) => (tableHasColumn("pipeline_runs", column) ? column : "NULL"))
+  .join(", ");
 const jobsHasPdfRegenerating = tableHasColumn("jobs", "pdf_regenerating");
 const jobsHasJobBrief = tableHasColumn("jobs", "job_brief");
 const watchlistJobStatesHasUserId = tableHasColumn(
@@ -341,6 +351,7 @@ const migrations = [
 
   `CREATE TABLE IF NOT EXISTS pipeline_runs (
     id TEXT PRIMARY KEY,
+    name TEXT,
     tenant_id TEXT NOT NULL DEFAULT 'tenant_default',
     started_at TEXT NOT NULL DEFAULT (datetime('now')),
     completed_at TEXT,
@@ -907,6 +918,8 @@ const migrations = [
   // Ensure pipeline_runs status supports "cancelled" for existing databases.
   `CREATE TABLE IF NOT EXISTS pipeline_runs_new (
     id TEXT PRIMARY KEY,
+    user_id TEXT,
+    name TEXT,
     tenant_id TEXT NOT NULL DEFAULT 'tenant_default',
     started_at TEXT NOT NULL DEFAULT (datetime('now')),
     completed_at TEXT,
@@ -921,11 +934,11 @@ const migrations = [
     FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
   )`,
   pipelineRunsHasConfigSnapshot
-    ? `INSERT OR REPLACE INTO pipeline_runs_new (id, tenant_id, started_at, completed_at, status, jobs_discovered, jobs_processed, error_message, config_snapshot, requested_config, effective_config, result_summary)
-   SELECT id, ${pipelineRunsHasTenantId ? `COALESCE(tenant_id, ${sqlString(DEFAULT_TENANT_ID)})` : sqlString(DEFAULT_TENANT_ID)}, started_at, completed_at, status, jobs_discovered, jobs_processed, error_message, config_snapshot, NULL, NULL, NULL
+    ? `INSERT OR REPLACE INTO pipeline_runs_new (id, tenant_id, started_at, completed_at, status, jobs_discovered, jobs_processed, error_message, config_snapshot, user_id, name, requested_config, effective_config, result_summary)
+   SELECT id, ${pipelineRunsHasTenantId ? `COALESCE(tenant_id, ${sqlString(DEFAULT_TENANT_ID)})` : sqlString(DEFAULT_TENANT_ID)}, started_at, completed_at, status, jobs_discovered, jobs_processed, error_message, config_snapshot, ${pipelineRunPreservedSelect}
    FROM pipeline_runs`
-    : `INSERT OR REPLACE INTO pipeline_runs_new (id, tenant_id, started_at, completed_at, status, jobs_discovered, jobs_processed, error_message, config_snapshot, requested_config, effective_config, result_summary)
-   SELECT id, ${sqlString(DEFAULT_TENANT_ID)}, started_at, completed_at, status, jobs_discovered, jobs_processed, error_message, NULL, NULL, NULL, NULL
+    : `INSERT OR REPLACE INTO pipeline_runs_new (id, tenant_id, started_at, completed_at, status, jobs_discovered, jobs_processed, error_message, config_snapshot, user_id, name, requested_config, effective_config, result_summary)
+   SELECT id, ${sqlString(DEFAULT_TENANT_ID)}, started_at, completed_at, status, jobs_discovered, jobs_processed, error_message, NULL, ${pipelineRunPreservedSelect}
    FROM pipeline_runs`,
   `DROP TABLE IF EXISTS pipeline_runs`,
   `ALTER TABLE pipeline_runs_new RENAME TO pipeline_runs`,

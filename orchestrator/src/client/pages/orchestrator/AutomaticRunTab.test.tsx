@@ -78,6 +78,7 @@ vi.mock("@/lib/analytics", () => ({
 }));
 
 vi.mock("@client/api", () => ({
+  updateSettings: vi.fn(),
   detectLocationCountry: vi.fn(),
   previewLocationArea: vi.fn(),
   planPipelineSearch: vi.fn(),
@@ -129,6 +130,64 @@ function ensureStorage(): Storage {
 }
 
 describe("AutomaticRunTab", () => {
+  it("prepares a Belgian student search without running it or retaining UK-only sources", async () => {
+    const save = vi
+      .spyOn(api, "updateSettings")
+      .mockResolvedValue(createAppSettings());
+    const sources = vi.fn();
+    const run = vi.fn();
+    render(
+      <AutomaticRunTab
+        open
+        settings={createAppSettings()}
+        enabledSources={[
+          "studentbe",
+          "vdab",
+          "ago",
+          "studentjob",
+          "linkedin",
+          "indeed",
+          "ukvisajobs",
+        ]}
+        pipelineSources={["linkedin"]}
+        onToggleSource={vi.fn()}
+        onSetPipelineSources={sources}
+        isPipelineRunning={false}
+        onSaveAndRun={run}
+      />,
+    );
+    try {
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Set up a Belgian student-job search",
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole("checkbox", { name: /Only student employment/ }),
+        ).toBeChecked(),
+      );
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          studentJobsOnly: true,
+          jobspyCountryIndeed: "belgium",
+          searchTerms: ["student", "jobstudent", "job étudiant"],
+          locationSearchScope: "selected_only",
+        }),
+      );
+      expect(sources).toHaveBeenCalledWith([
+        "studentbe",
+        "vdab",
+        "ago",
+        "studentjob",
+        "linkedin",
+        "indeed",
+      ]);
+      expect(run).not.toHaveBeenCalled();
+    } finally {
+      save.mockRestore();
+    }
+  });
   const openConfigureDetails = () => {
     const trigger = screen.queryByRole("button", {
       name: "Enter search details instead",
@@ -383,40 +442,9 @@ describe("AutomaticRunTab", () => {
     openConfigureDetails();
     fireEvent.click(screen.getByRole("radio", { name: /Manual cities/i }));
 
+    expect(screen.getByRole("button", { name: "Belgium" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Select country" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Use suggestion" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Detected from your browser/i)).toBeInTheDocument();
-  });
-
-  it("applies the browser country suggestion when requested", () => {
-    getDetectedCountryKeyMock.mockReturnValueOnce("united states");
-
-    render(
-      <AutomaticRunTab
-        open
-        settings={createAppSettings()}
-        enabledSources={["linkedin", "gradcracker", "ukvisajobs"]}
-        pipelineSources={["linkedin"]}
-        onToggleSource={vi.fn()}
-        onSetPipelineSources={vi.fn()}
-        isPipelineRunning={false}
-        onSaveAndRun={vi.fn().mockResolvedValue(undefined)}
-      />,
-    );
-
-    openConfigureDetails();
-    fireEvent.click(screen.getByRole("radio", { name: /Manual cities/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Use suggestion" }));
-
-    expect(
-      screen.getByRole("button", { name: "United States" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Detected from your browser/i),
+      screen.queryByRole("button", { name: "Use suggestion" }),
     ).not.toBeInTheDocument();
   });
 

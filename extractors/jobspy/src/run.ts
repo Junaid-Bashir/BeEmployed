@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, unlink } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -187,6 +187,7 @@ export interface RunJobSpyOptions {
   linkedinFetchDescription?: boolean;
   isRemote?: boolean;
   onProgress?: (event: JobSpyProgressEvent) => void;
+  shouldCancel?: () => boolean;
 }
 
 export interface JobSpyResult {
@@ -265,12 +266,9 @@ export async function runJobSpy(
 ): Promise<JobSpyResult> {
   await mkdir(OUTPUT_DIR, { recursive: true });
 
-  const sites = (options.sites ?? ["indeed", "linkedin", "glassdoor"])
-    .filter(
-      (site) =>
-        site === "indeed" || site === "linkedin" || site === "glassdoor",
-    )
-    .join(",");
+  const sites = (options.sites ?? ["indeed", "linkedin", "glassdoor"]).filter(
+    (site) => site === "indeed" || site === "linkedin" || site === "glassdoor",
+  );
 
   const searchTerms = resolveSearchTerms(options);
   const runLocations = resolveJobSpyLocations(options);
@@ -279,146 +277,206 @@ export async function runJobSpy(
     return { success: true, jobs: [] };
   }
 
+  const runDir = await mkdtemp(join(OUTPUT_DIR, "run-"));
   try {
     const jobs: CreateJobInput[] = [];
     const sourceErrors: string[] = [];
     const seenJobUrls = new Set<string>();
-    const totalRuns = searchTerms.length * runLocations.length;
-    let runIndex = 0;
-
-    for (const searchTerm of searchTerms) {
-      for (const location of runLocations) {
-        runIndex += 1;
+    // Independent sites prevent a slow Indeed request from discarding LinkedIn results.
+    const tasks = runLocations.flatMap((location) =>
+      searchTerms.flatMap((searchTerm) =>
+        sites.map((site) => ({ location, searchTerm, site })),
+      ),
+    );
+    const totalRuns = tasks.length;
+    const deadline = Date.now() + 8 * 60 * 1000;
+    let cursor = 0;
+    let completedSearches = 0;
+    const worker = async () => {
+      while (
+        cursor < tasks.length &&
+        Date.now() < deadline &&
+        !options.shouldCancel?.()
+      ) {
+        const runIndex = ++cursor;
+        const { location, searchTerm, site } = tasks[runIndex - 1];
         const locationToken = location ?? countryIndeed ?? "anywhere";
         const suffix = `${runIndex}_${slugForFilename(searchTerm)}_${slugForFilename(locationToken)}`;
-        const outputCsv = join(OUTPUT_DIR, `jobspy_jobs_${suffix}.csv`);
-        const outputJson = join(OUTPUT_DIR, `jobspy_jobs_${suffix}.json`);
+        const outputCsv = join(runDir, `jobspy_jobs_${suffix}.csv`);
+        const outputJson = join(runDir, `jobspy_jobs_${suffix}.json`);
         const siteLocations = resolveJobSpySiteLocations({
           location,
           countryIndeed,
         });
 
-        await new Promise<void>((resolve, reject) => {
-          // Auto-detect venv if present, so contributors don't need to set
-          // PYTHON_PATH manually. The venv is created once with:
-          //   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-          // In Docker, PYTHON_PATH is set explicitly to /usr/bin/python3.
-          const venvPython = join(
-            EXTRACTOR_DIR,
-            ".venv",
-            process.platform === "win32" ? "Scripts/python.exe" : "bin/python3",
-          );
-          const pythonPath = process.env.PYTHON_PATH
-            ? process.env.PYTHON_PATH
-            : existsSync(venvPython)
-              ? venvPython
-              : process.platform === "win32"
-                ? "python"
-                : "python3";
-
-          const child = spawn(pythonPath, [JOBSPY_SCRIPT], {
-            cwd: EXTRACTOR_DIR,
-            shell: false,
-            stdio: ["ignore", "pipe", "pipe"],
-            env: {
-              ...process.env,
-              JOBSPY_SITES: sites || "indeed,linkedin,glassdoor",
-              JOBSPY_SEARCH_TERM: searchTerm,
-              JOBSPY_TERM_INDEX: String(runIndex),
-              JOBSPY_TERM_TOTAL: String(totalRuns),
-              JOBSPY_RESULTS_WANTED: String(
-                options.resultsWanted ??
-                  process.env.JOBSPY_RESULTS_WANTED ??
-                  200,
-              ),
-              JOBSPY_HOURS_OLD: String(
-                options.hoursOld ?? process.env.JOBSPY_HOURS_OLD ?? 72,
-              ),
-              JOBSPY_LINKEDIN_FETCH_DESCRIPTION: String(
-                options.linkedinFetchDescription ??
-                  process.env.JOBSPY_LINKEDIN_FETCH_DESCRIPTION ??
-                  "1",
-              ),
-              JOBSPY_IS_REMOTE: String(
-                options.isRemote ??
-                  deriveIsRemoteFlag(options.workplaceTypes) ??
-                  process.env.JOBSPY_IS_REMOTE ??
-                  "0",
-              ),
-              JOBSPY_OUTPUT_CSV: outputCsv,
-              JOBSPY_OUTPUT_JSON: outputJson,
-              ...(location ? { JOBSPY_LOCATION: location } : {}),
-              ...(siteLocations.linkedinLocation
-                ? { JOBSPY_LINKEDIN_LOCATION: siteLocations.linkedinLocation }
-                : {}),
-              ...(siteLocations.indeedLocation
-                ? { JOBSPY_INDEED_LOCATION: siteLocations.indeedLocation }
-                : {}),
-              ...(siteLocations.glassdoorLocation
-                ? { JOBSPY_GLASSDOOR_LOCATION: siteLocations.glassdoorLocation }
-                : {}),
-              ...(countryIndeed
-                ? { JOBSPY_COUNTRY_INDEED: countryIndeed }
-                : {}),
-            },
-          });
-
-          const handleLine = (line: string, stream: NodeJS.WriteStream) => {
-            const event = parseJobSpyProgressLine(line);
-            if (event) {
-              if (event.type === "source_error") {
-                sourceErrors.push(
-                  `${event.source}: ${event.error} (term: ${event.searchTerm})`,
-                );
-              }
-              options.onProgress?.(event);
-              return;
-            }
-            stream.write(`${line}\n`);
-          };
-
-          const stdoutRl = child.stdout
-            ? createInterface({ input: child.stdout })
-            : null;
-          const stderrRl = child.stderr
-            ? createInterface({ input: child.stderr })
-            : null;
-
-          stdoutRl?.on("line", (line) => handleLine(line, process.stdout));
-          stderrRl?.on("line", (line) => handleLine(line, process.stderr));
-
-          child.on("close", (code) => {
-            stdoutRl?.close();
-            stderrRl?.close();
-            if (code === 0) resolve();
-            else reject(new Error(`JobSpy exited with code ${code}`));
-          });
-          child.on("error", reject);
-        });
-
-        const raw = await readFile(outputJson, "utf-8");
-        const parsed = JSON.parse(raw) as Array<Record<string, unknown>>;
-        const filtered = mapJobSpyRows(parsed, countryIndeed);
-
-        for (const job of filtered) {
-          if (seenJobUrls.has(job.jobUrl)) continue;
-          seenJobUrls.add(job.jobUrl);
-          jobs.push(job);
-        }
-
         try {
-          await unlink(outputJson);
-          await unlink(outputCsv);
-        } catch {
-          // ignore cleanup errors
+          await new Promise<void>((resolve, reject) => {
+            // Auto-detect venv if present, so contributors don't need to set
+            // PYTHON_PATH manually. The venv is created once with:
+            //   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+            // In Docker, PYTHON_PATH is set explicitly to /usr/bin/python3.
+            const venvPython = join(
+              EXTRACTOR_DIR,
+              ".venv",
+              process.platform === "win32"
+                ? "Scripts/python.exe"
+                : "bin/python3",
+            );
+            const pythonPath = process.env.PYTHON_PATH
+              ? process.env.PYTHON_PATH
+              : existsSync(venvPython)
+                ? venvPython
+                : process.platform === "win32"
+                  ? "python"
+                  : "python3";
+
+            const child = spawn(pythonPath, [JOBSPY_SCRIPT], {
+              cwd: EXTRACTOR_DIR,
+              shell: false,
+              stdio: ["ignore", "pipe", "pipe"],
+              env: {
+                ...process.env,
+                JOBSPY_SITES: site,
+                JOBSPY_SEARCH_TERM: searchTerm,
+                JOBSPY_TERM_INDEX: String(runIndex),
+                JOBSPY_TERM_TOTAL: String(totalRuns),
+                JOBSPY_RESULTS_WANTED: String(
+                  options.resultsWanted ??
+                    process.env.JOBSPY_RESULTS_WANTED ??
+                    200,
+                ),
+                JOBSPY_HOURS_OLD: String(
+                  options.hoursOld ?? process.env.JOBSPY_HOURS_OLD ?? 72,
+                ),
+                JOBSPY_LINKEDIN_FETCH_DESCRIPTION: String(
+                  options.linkedinFetchDescription ??
+                    process.env.JOBSPY_LINKEDIN_FETCH_DESCRIPTION ??
+                    "1",
+                ),
+                JOBSPY_IS_REMOTE: String(
+                  options.isRemote ??
+                    deriveIsRemoteFlag(options.workplaceTypes) ??
+                    process.env.JOBSPY_IS_REMOTE ??
+                    "0",
+                ),
+                JOBSPY_OUTPUT_CSV: outputCsv,
+                JOBSPY_OUTPUT_JSON: outputJson,
+                ...(location ? { JOBSPY_LOCATION: location } : {}),
+                ...(siteLocations.linkedinLocation
+                  ? { JOBSPY_LINKEDIN_LOCATION: siteLocations.linkedinLocation }
+                  : {}),
+                ...(siteLocations.indeedLocation
+                  ? { JOBSPY_INDEED_LOCATION: siteLocations.indeedLocation }
+                  : {}),
+                ...(siteLocations.glassdoorLocation
+                  ? {
+                      JOBSPY_GLASSDOOR_LOCATION:
+                        siteLocations.glassdoorLocation,
+                    }
+                  : {}),
+                ...(countryIndeed
+                  ? { JOBSPY_COUNTRY_INDEED: countryIndeed }
+                  : {}),
+              },
+            });
+
+            const handleLine = (line: string, stream: NodeJS.WriteStream) => {
+              const event = parseJobSpyProgressLine(line);
+              if (event) {
+                if (event.type === "source_error") {
+                  sourceErrors.push(
+                    `${event.source}: ${event.error} (term: ${event.searchTerm})`,
+                  );
+                }
+                options.onProgress?.(event);
+                return;
+              }
+              stream.write(`${line}\n`);
+            };
+
+            const stdoutRl = child.stdout
+              ? createInterface({ input: child.stdout })
+              : null;
+            const stderrRl = child.stderr
+              ? createInterface({ input: child.stderr })
+              : null;
+
+            stdoutRl?.on("line", (line) => handleLine(line, process.stdout));
+            stderrRl?.on("line", (line) => handleLine(line, process.stderr));
+            let settled = false;
+            const finish = (error?: Error) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timeout);
+              clearInterval(cancellation);
+              stdoutRl?.close();
+              stderrRl?.close();
+              if (error) reject(error);
+              else resolve();
+            };
+            const timeout = setTimeout(
+              () => {
+                child.kill();
+                finish(
+                  new Error(
+                    "Search request timed out; completed searches were retained.",
+                  ),
+                );
+              },
+              Math.min(60_000, Math.max(1, deadline - Date.now())),
+            );
+            const cancellation = setInterval(() => {
+              if (!options.shouldCancel?.()) return;
+              child.kill();
+              finish(new Error("Search cancelled."));
+            }, 250);
+            child.on("close", (code) => {
+              finish(
+                code === 0
+                  ? undefined
+                  : new Error(`JobSpy exited with code ${code}`),
+              );
+            });
+            child.on("error", finish);
+          });
+
+          const raw = await readFile(outputJson, "utf-8");
+          const parsed = JSON.parse(raw) as Array<Record<string, unknown>>;
+          const filtered = mapJobSpyRows(parsed, countryIndeed);
+          completedSearches++;
+
+          for (const job of filtered) {
+            if (seenJobUrls.has(job.jobUrl)) continue;
+            seenJobUrls.add(job.jobUrl);
+            jobs.push(job);
+          }
+        } catch (error) {
+          sourceErrors.push(
+            `${site}: ${error instanceof Error ? error.message : "Search failed."} (term: ${searchTerm}, location: ${locationToken})`,
+          );
         }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, totalRuns) }, worker));
+    if (cursor < totalRuns)
+      sourceErrors.push(
+        `JobSpy: partial coverage (${cursor}/${totalRuns} searches started); completed results were retained.`,
+      );
 
+    if (totalRuns && !completedSearches && !options.shouldCancel?.()) {
+      return {
+        success: false,
+        jobs,
+        sourceErrors,
+        error: "All JobSpy searches failed or timed out.",
+      };
+    }
     return { success: true, jobs, sourceErrors };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return { success: false, jobs: [], error: message };
+  } finally {
+    await rm(runDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 

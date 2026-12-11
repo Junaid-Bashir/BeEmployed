@@ -66,6 +66,55 @@ const baseConfig: PipelineConfig = {
 };
 
 describe("discoverJobsStep", () => {
+  it("applies the active workspace's student-employment preference to every source", async () => {
+    const settingsRepo = await import("@server/repositories/settings");
+    const registryModule = await import("@server/extractors/registry");
+    const jobs = [
+      "Student developer",
+      "Graduate developer",
+      "Student internship",
+      "Student services manager",
+    ].map((title, index) => ({
+      title,
+      source: "linkedin",
+      employer: "Fixture",
+      jobUrl: `https://example.com/${index}`,
+      location: "Leuven, Belgium",
+    }));
+    const manifest = {
+      id: "jobspy",
+      displayName: "JobSpy",
+      providesSources: ["linkedin"],
+      run: vi.fn().mockResolvedValue({ success: true, jobs }),
+    };
+    vi.mocked(registryModule.getExtractorRegistry).mockResolvedValue({
+      manifests: new Map([["jobspy", manifest]]),
+      manifestBySource: new Map([["linkedin", manifest]]),
+      availableSources: ["linkedin"],
+    } as any);
+    vi.mocked(settingsRepo.getAllSettings).mockResolvedValue({
+      searchTerms: '["student"]',
+      jobspyCountryIndeed: "belgium",
+      studentJobsOnly: "1",
+    });
+    const student = await discoverJobsStep({
+      mergedConfig: { ...baseConfig, sources: ["linkedin"] },
+      includeWatchlist: false,
+    });
+    expect(student.discoveredJobs.map((job) => job.title)).toEqual([
+      "Student developer",
+    ]);
+    vi.mocked(settingsRepo.getAllSettings).mockResolvedValue({
+      searchTerms: '["student"]',
+      jobspyCountryIndeed: "belgium",
+      studentJobsOnly: "0",
+    });
+    const all = await discoverJobsStep({
+      mergedConfig: { ...baseConfig, sources: ["linkedin"] },
+      includeWatchlist: false,
+    });
+    expect(all.discoveredJobs).toHaveLength(4);
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     resetProgress();

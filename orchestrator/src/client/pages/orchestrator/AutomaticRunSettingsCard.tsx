@@ -85,7 +85,8 @@ export function AutomaticRunSettingsCard({
           <div className="flex min-w-0 flex-col gap-1">
             <CardTitle>Where can you work?</CardTitle>
             <CardDescription>
-              Choose a location model and the work arrangements you want.
+              Search Belgium by city or map radius, then choose your work
+              arrangements.
             </CardDescription>
           </div>
         </div>
@@ -241,7 +242,7 @@ function LocationPreferences({
               parseInput={parseCityLocationsInput}
               onDraftChange={onCityLocationDraftChange}
               onValuesChange={onCityLocationsChange}
-              placeholder='e.g. "London"'
+              placeholder='e.g. "Brussels", "Antwerp", "Ghent"'
               removeLabelPrefix="Remove city"
             />
           </div>

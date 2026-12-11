@@ -29,6 +29,7 @@ import {
 } from "@shared/location-domain.js";
 import { formatCountryLabel } from "@shared/location-support.js";
 import { normalizeStringArray } from "@shared/normalize-string-array.js";
+import { isStudentEmployment } from "@shared/student-jobs";
 import {
   type CreateJobInput,
   deriveExtractorLimits,
@@ -729,11 +730,23 @@ export async function discoverJobsStep(args: {
       const blockedKeywordsLowerCase = blockedCompanyKeywords.map((value) =>
         value.toLowerCase(),
       );
-      const filteredDiscoveredJobs = locationFilteredJobs.filter(
+      const employmentFilteredJobs = ["1", "true"].includes(
+        settings.studentJobsOnly ?? "",
+      )
+        ? locationFilteredJobs.filter(isStudentEmployment)
+        : locationFilteredJobs;
+      if (employmentFilteredJobs.length !== locationFilteredJobs.length) {
+        logger.info("Filtered discovery to explicit student employment", {
+          step: "discover-jobs",
+          droppedCount:
+            locationFilteredJobs.length - employmentFilteredJobs.length,
+        });
+      }
+      const filteredDiscoveredJobs = employmentFilteredJobs.filter(
         (job) => !isBlockedEmployer(job.employer, blockedKeywordsLowerCase),
       );
       const droppedCount =
-        locationFilteredJobs.length - filteredDiscoveredJobs.length;
+        employmentFilteredJobs.length - filteredDiscoveredJobs.length;
 
       if (droppedCount > 0) {
         const blockedCompanyKeywordsPreview = blockedCompanyKeywords.slice(
