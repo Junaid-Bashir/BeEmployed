@@ -1,10 +1,3 @@
----
-id: beemployed
-title: BeEmployed
-description: An AI-assisted job-search workspace focused on Belgium.
-sidebar_position: 1
----
-
 # BeEmployed 🇧🇪
 
 **Find opportunities across Belgium. Understand your fit. Keep your job search organised.**
